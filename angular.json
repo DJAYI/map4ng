@@ -1,0 +1,36 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {
+    "packageManager": "npm"
+  },
+  "newProjectRoot": "projects",
+  "projects": {
+    "ngx-maplibre": {
+      "projectType": "library",
+      "root": "projects/ngx-maplibre",
+      "sourceRoot": "projects/ngx-maplibre/src",
+      "prefix": "lib",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:ng-packagr",
+          "configurations": {
+            "production": {
+              "tsConfig": "projects/ngx-maplibre/tsconfig.lib.prod.json"
+            },
+            "development": {
+              "tsConfig": "projects/ngx-maplibre/tsconfig.lib.json"
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/ngx-maplibre/tsconfig.spec.json"
+          }
+        }
+      }
+    }
+  }
+}
