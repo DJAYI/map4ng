@@ -1,0 +1,28 @@
+{
+  "name": "@mapcn/ngx-maplibre",
+  "version": "1.0.0",
+  "description": "Independent Angular implementation of modern map components, inspired by mapcn.dev.",
+  "author": "Independent Developer",
+  "license": "MIT",
+  "keywords": [
+    "angular",
+    "maplibre",
+    "maps",
+    "gis",
+    "ngx-maplibre",
+    "mapcn"
+  ],
+  "peerDependencies": {
+    "@angular/common": ">=19.0.0",
+    "@angular/core": ">=19.0.0",
+    "maplibre-gl": "^5.0.0",
+    "tailwindcss": ">=4.0.0",
+    "tailwindcss-animate": ">=1.0.0"
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "sideEffects": [
+    "./styles/lib.css"
+  ]
+}
