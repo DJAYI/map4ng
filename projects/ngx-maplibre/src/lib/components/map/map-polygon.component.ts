@@ -41,6 +41,28 @@ export class MapPolygonComponent implements OnInit, OnDestroy {
   private mapInstance = inject(MAP_INSTANCE);
   private isLoaded = inject(MAP_LOADED);
 
+  private closeRing(ring: [number, number][]): [number, number][] {
+    if (ring.length < 3) return ring;
+    const first = ring[0];
+    const last = ring[ring.length - 1];
+    if (first[0] === last[0] && first[1] === last[1]) return ring;
+    return [...ring, first];
+  }
+
+  private buildGeoJSON(): GeoJSON.FeatureCollection {
+    return {
+      type: 'FeatureCollection',
+      features: this.coordinates().map((ring, idx) => ({
+        type: 'Feature' as const,
+        properties: { id: idx },
+        geometry: {
+          type: 'Polygon' as const,
+          coordinates: [this.closeRing(ring)],
+        },
+      })),
+    };
+  }
+
   constructor() {
     effect(() => {
       const map = this.mapInstance();
@@ -48,17 +70,7 @@ export class MapPolygonComponent implements OnInit, OnDestroy {
 
       const source = map.getSource(this.sourceId) as maplibregl.GeoJSONSource;
       if (source) {
-        source.setData({
-          type: 'FeatureCollection',
-          features: this.coordinates().map((ring, idx) => ({
-            type: 'Feature' as const,
-            properties: { id: idx },
-            geometry: {
-              type: 'Polygon' as const,
-              coordinates: [ring],
-            },
-          })),
-        });
+        source.setData(this.buildGeoJSON());
       }
     });
 
@@ -99,21 +111,9 @@ export class MapPolygonComponent implements OnInit, OnDestroy {
   }
 
   private addLayers(map: maplibregl.Map) {
-    const rings = this.coordinates();
-
     map.addSource(this.sourceId, {
       type: 'geojson',
-      data: {
-        type: 'FeatureCollection',
-        features: rings.map((ring, idx) => ({
-          type: 'Feature' as const,
-          properties: { id: idx },
-          geometry: {
-            type: 'Polygon' as const,
-            coordinates: [ring],
-          },
-        })),
-      },
+      data: this.buildGeoJSON(),
     });
 
     map.addLayer(
