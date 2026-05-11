@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const inputPath = path.resolve(__dirname, '../projects/ngx-maplibre/styles/lib.css');
-const outputPath = path.resolve(__dirname, '../dist/ngx-maplibre/styles/lib.css');
+const outputPath = path.resolve(__dirname, '../dist/mapng/styles/lib.css');
 const outputDir = path.dirname(outputPath);
 
 const css = fs.readFileSync(inputPath, 'utf8');

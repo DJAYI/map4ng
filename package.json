@@ -4,7 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build && node scripts/build-css.js && cd dist/ngx-maplibre && npm pack",
+    "build": "ng build && node scripts/build-css.js && cd dist/mapng && npm pack",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
