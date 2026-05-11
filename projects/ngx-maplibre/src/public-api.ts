@@ -17,6 +17,7 @@ export * from './lib/components/map/map.component';
 export * from './lib/components/map/map-route.component';
 export * from './lib/components/map/map-arc.component';
 export * from './lib/components/map/map-cluster-layer.component';
+export * from './lib/components/map/map-polygon.component';
 export * from './lib/components/marker/map-marker.component';
 export * from './lib/components/marker/map-marker-content.component';
 export * from './lib/components/marker/map-marker-label.component';
