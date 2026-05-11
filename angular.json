@@ -6,20 +6,20 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "ngx-maplibre": {
+    "mapng": {
       "projectType": "library",
-      "root": "projects/ngx-maplibre",
-      "sourceRoot": "projects/ngx-maplibre/src",
+      "root": "projects/mapng",
+      "sourceRoot": "projects/mapng/src",
       "prefix": "lib",
       "architect": {
         "build": {
           "builder": "@angular/build:ng-packagr",
           "configurations": {
             "production": {
-              "tsConfig": "projects/ngx-maplibre/tsconfig.lib.prod.json"
+              "tsConfig": "projects/mapng/tsconfig.lib.prod.json"
             },
             "development": {
-              "tsConfig": "projects/ngx-maplibre/tsconfig.lib.json"
+              "tsConfig": "projects/mapng/tsconfig.lib.json"
             }
           },
           "defaultConfiguration": "production"
@@ -27,7 +27,7 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "tsConfig": "projects/ngx-maplibre/tsconfig.spec.json"
+            "tsConfig": "projects/mapng/tsconfig.spec.json"
           }
         }
       }

@@ -9,7 +9,7 @@
     "maplibre",
     "maps",
     "gis",
-    "ngx-maplibre",
+    "mapng",
     "mapcn"
   ],
   "peerDependencies": {

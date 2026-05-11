@@ -1,4 +1,4 @@
-import { inject, signal } from '@angular/core';
+import { inject } from '@angular/core';
 import { MAP_INSTANCE, MAP_LOADED } from './lib/tokens/map.tokens';
 
 /**

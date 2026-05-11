@@ -1,9 +1,9 @@
 import { Component } from '@angular/core';
 
 @Component({
-  selector: 'lib-ngx-maplibre',
+  selector: 'lib-mapng',
   imports: [],
-  template: ` <p>ngx-maplibre works!</p> `,
+  template: ` <p>mapng works!</p> `,
   styles: ``,
 })
 export class NgxMaplibre {}
