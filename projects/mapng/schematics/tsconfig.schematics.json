@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "outDir": "../../../dist/mapng/schematics",
+    "lib": ["es2022", "dom"],
+    "types": ["node"],
+    "module": "commonjs",
+    "target": "es2022",
+    "declaration": true,
+    "experimentalDecorators": true,
+    "skipLibCheck": true,
+    "moduleResolution": "node",
+    "rootDir": "."
+  },
+  "include": ["**/*.ts"]
+}
