@@ -30,8 +30,7 @@ import { LucideX, provideLucideIcons } from '@lucide/angular';
   template: `
     <div #popupContainer style="position: absolute; width: 0; height: 0; overflow: hidden;">
       <div
-        class="bg-popover text-popover-foreground relative max-w-[250px] rounded-md border border-border p-3 shadow-md"
-        [class]="className()"
+        [class]="'animate-in fade-in zoom-in bg-popover text-popover-foreground relative max-w-[250px] rounded-md border border-border p-3 shadow-md ' + className()"
       >
         @if (closeButton()) {
           <button

@@ -46,9 +46,7 @@ import { CommonModule } from '@angular/common';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
-      class="absolute z-10 flex flex-col gap-1.5"
-      [class]="positionClasses"
-      [class]="className()"
+      [class]="'absolute z-10 flex flex-col gap-1.5 ' + positionClasses + ' ' + className()"
     >
       @if (showZoom()) {
         <div

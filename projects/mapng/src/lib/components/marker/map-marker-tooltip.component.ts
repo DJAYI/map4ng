@@ -27,8 +27,7 @@ import { MAP_INSTANCE, MARKER_INSTANCE } from '../../tokens/map.tokens';
   template: `
     <div #tooltipContainer style="position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none;">
       <div
-        class="bg-foreground text-background pointer-events-none max-w-[300px] whitespace-nowrap rounded-md px-2 py-1 text-[10px] leading-tight shadow-md"
-        [class]="className()"
+        [class]="'animate-in fade-in zoom-in bg-foreground text-background pointer-events-none max-w-[300px] whitespace-nowrap rounded-md px-2 py-1 text-[10px] leading-tight shadow-md ' + className()"
       >
         <ng-content></ng-content>
       </div>

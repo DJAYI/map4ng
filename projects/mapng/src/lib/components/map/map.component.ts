@@ -46,7 +46,7 @@ export type MapRef = MapLibreMap;
     class: 'block h-full w-full overflow-hidden bg-background text-foreground',
   },
   template: `
-    <div #mapContainer class="relative h-full w-full overflow-hidden" [class]="className()">
+    <div #mapContainer [class]="'relative h-full w-full overflow-hidden ' + className()">
       @if (!isLoaded() || loading()) {
         <div class="absolute inset-0 z-10 flex items-center justify-center bg-background/50 backdrop-blur-[4px]">
           <div class="flex gap-1">
