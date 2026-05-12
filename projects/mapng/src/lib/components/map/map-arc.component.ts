@@ -1,14 +1,14 @@
 import {
   Component,
   input,
+  model,
   output,
   effect,
-  Inject,
-  signal,
   OnDestroy,
   OnInit,
   ChangeDetectionStrategy,
   inject,
+  afterNextRender,
 } from '@angular/core';
 import { MAP_INSTANCE, MAP_LOADED } from '../../tokens/map.tokens';
 import maplibregl from 'maplibre-gl';
@@ -36,20 +36,23 @@ export interface MapArcEvent<T extends MapArcDatum = MapArcDatum> {
 export class MapArcComponent<T extends MapArcDatum = MapArcDatum>
   implements OnInit, OnDestroy
 {
-  data = input.required<T[]>();
-  id = input<string>();
-  curvature = input<number>(0.2);
-  samples = input<number>(64);
-  paint = input<any>({
+  // Stateful inputs as models
+  data = model.required<T[]>();
+  curvature = model<number>(0.2);
+  samples = model<number>(64);
+  paint = model<any>({
     'line-color': '#4285F4',
     'line-width': 2,
     'line-opacity': 0.85,
   });
-  layout = input<any>({
+  layout = model<any>({
     'line-join': 'round',
     'line-cap': 'round',
   });
-  hoverPaint = input<any>();
+  hoverPaint = model<any>();
+  
+  // Configuration inputs
+  id = input<string>();
   interactive = input<boolean>(true);
   beforeId = input<string>();
 
@@ -66,9 +69,19 @@ export class MapArcComponent<T extends MapArcDatum = MapArcDatum>
   private isLoaded = inject(MAP_LOADED);
 
   constructor() {
+    afterNextRender(() => {
+      const map = this.mapInstance();
+      if (this.isLoaded() && map && this.sourceId) {
+        if (!map.getSource(this.sourceId)) {
+          this.addLayers(map);
+        }
+      }
+    });
+
     // Sync GeoJSON data
     effect(() => {
-      if (!this.isLoaded() || !this.mapInstance()) return;
+      const data = this.data();
+      if (!this.isLoaded() || !this.mapInstance() || !this.sourceId) return;
       const map = this.mapInstance()!;
       const source = map.getSource(this.sourceId) as maplibregl.GeoJSONSource;
       if (source) {
@@ -90,57 +103,53 @@ export class MapArcComponent<T extends MapArcDatum = MapArcDatum>
         }
       }
     });
-
-    // Main initialization
-    effect(() => {
-      const map = this.mapInstance();
-      if (this.isLoaded() && map && this.sourceId) {
-        if (!map.getSource(this.sourceId)) {
-          map.addSource(this.sourceId, {
-            type: 'geojson',
-            data: this.buildGeoJSON(),
-            promoteId: 'id',
-          });
-
-          // Transparent hit layer for better interaction
-          map.addLayer(
-            {
-              id: this.hitLayerId,
-              type: 'line',
-              source: this.sourceId,
-              layout: { 'line-join': 'round', 'line-cap': 'round' },
-              paint: {
-                'line-color': 'rgba(0, 0, 0, 0)',
-                'line-width': 12,
-                'line-opacity': 1,
-              },
-            },
-            this.beforeId()
-          );
-
-          map.addLayer(
-            {
-              id: this.layerId,
-              type: 'line',
-              source: this.sourceId,
-              layout: this.layout(),
-              paint: this.getMergedPaint(),
-            },
-            this.beforeId()
-          );
-
-          if (this.interactive()) {
-            this.setupInteractions(map);
-          }
-        }
-      }
-    });
   }
 
   ngOnInit() {
     this.sourceId = `arc-source-${this.id() || this.instanceId}`;
     this.layerId = `arc-layer-${this.id() || this.instanceId}`;
     this.hitLayerId = `arc-hit-layer-${this.id() || this.instanceId}`;
+  }
+
+  private addLayers(map: maplibregl.Map) {
+    if (map.getSource(this.sourceId)) return;
+
+    map.addSource(this.sourceId, {
+      type: 'geojson',
+      data: this.buildGeoJSON(),
+      promoteId: 'id',
+    });
+
+    // Transparent hit layer for better interaction
+    map.addLayer(
+      {
+        id: this.hitLayerId,
+        type: 'line',
+        source: this.sourceId,
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': 'rgba(0, 0, 0, 0)',
+          'line-width': 12,
+          'line-opacity': 1,
+        },
+      },
+      this.beforeId()
+    );
+
+    map.addLayer(
+      {
+        id: this.layerId,
+        type: 'line',
+        source: this.sourceId,
+        layout: this.layout(),
+        paint: this.getMergedPaint(),
+      },
+      this.beforeId()
+    );
+
+    if (this.interactive()) {
+      this.setupInteractions(map);
+    }
   }
 
   private getMergedPaint(): any {

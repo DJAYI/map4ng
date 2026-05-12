@@ -1,6 +1,7 @@
 import {
   Component,
   input,
+  model,
   output,
   effect,
   Inject,
@@ -9,6 +10,7 @@ import {
   OnInit,
   ChangeDetectionStrategy,
   inject,
+  afterNextRender,
 } from '@angular/core';
 import { MAP_INSTANCE, MAP_LOADED } from '../../tokens/map.tokens';
 import maplibregl from 'maplibre-gl';
@@ -19,17 +21,18 @@ import maplibregl from 'maplibre-gl';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: ``,
 })
-export class MapClusterLayerComponent<P = any> implements OnInit, OnDestroy {
-  data = input.required<GeoJSON.FeatureCollection<GeoJSON.Point, P> | string>();
-  clusterMaxZoom = input<number>(14);
-  clusterRadius = input<number>(50);
-  clusterColors = input<[string, string, string]>([
+export class MapClusterLayerComponent<P = GeoJSON.GeoJsonProperties> implements OnInit, OnDestroy {
+  // Stateful inputs as models
+  data = model.required<GeoJSON.FeatureCollection<GeoJSON.Point, P> | string>();
+  clusterMaxZoom = model<number>(14);
+  clusterRadius = model<number>(50);
+  clusterColors = model<[string, string, string]>([
     '#51bbd6',
     '#f1f075',
     '#f28cb1',
   ]);
-  clusterThresholds = input<[number, number]>([100, 750]);
-  pointColor = input<string>('#3b82f6');
+  clusterThresholds = model<[number, number]>([100, 750]);
+  pointColor = model<string>('#3b82f6');
 
   onPointClick = output<{
     feature: GeoJSON.Feature<GeoJSON.Point, P>;
@@ -51,10 +54,19 @@ export class MapClusterLayerComponent<P = any> implements OnInit, OnDestroy {
   private isLoaded = inject(MAP_LOADED);
 
   constructor() {
+    afterNextRender(() => {
+      const map = this.mapInstance();
+      if (this.isLoaded() && map && this.sourceId) {
+        if (!map.getSource(this.sourceId)) {
+          this.addLayers(map);
+        }
+      }
+    });
+
     // Sync GeoJSON data (for non-URL data)
     effect(() => {
       const data = this.data();
-      if (!this.isLoaded() || !this.mapInstance() || typeof data === 'string')
+      if (!this.isLoaded() || !this.mapInstance() || typeof data === 'string' || !this.sourceId)
         return;
       const map = this.mapInstance()!;
       const source = map.getSource(this.sourceId) as maplibregl.GeoJSONSource;
@@ -99,80 +111,6 @@ export class MapClusterLayerComponent<P = any> implements OnInit, OnDestroy {
         );
       }
     });
-
-    // Main initialization
-    effect(() => {
-      const map = this.mapInstance();
-      if (this.isLoaded() && map && this.sourceId) {
-        if (!map.getSource(this.sourceId)) {
-          map.addSource(this.sourceId, {
-            type: 'geojson',
-            data: this.data() as any,
-            cluster: true,
-            clusterMaxZoom: this.clusterMaxZoom(),
-            clusterRadius: this.clusterRadius(),
-          });
-
-          map.addLayer({
-            id: this.clusterLayerId,
-            type: 'circle',
-            source: this.sourceId,
-            filter: ['has', 'point_count'],
-            paint: {
-              'circle-color': [
-                'step',
-                ['get', 'point_count'],
-                this.clusterColors()[0],
-                this.clusterThresholds()[0],
-                this.clusterColors()[1],
-                this.clusterThresholds()[1],
-                this.clusterColors()[2],
-              ],
-              'circle-radius': [
-                'step',
-                ['get', 'point_count'],
-                20,
-                this.clusterThresholds()[0],
-                30,
-                this.clusterThresholds()[1],
-                40,
-              ],
-              'circle-stroke-width': 1,
-              'circle-stroke-color': '#fff',
-              'circle-opacity': 0.85,
-            },
-          });
-
-          map.addLayer({
-            id: this.clusterCountLayerId,
-            type: 'symbol',
-            source: this.sourceId,
-            filter: ['has', 'point_count'],
-            layout: {
-              'text-field': '{point_count_abbreviated}',
-              'text-font': ['Open Sans Regular'], // Note: font depends on map style
-              'text-size': 12,
-            },
-            paint: { 'text-color': '#fff' },
-          });
-
-          map.addLayer({
-            id: this.unclusteredLayerId,
-            type: 'circle',
-            source: this.sourceId,
-            filter: ['!', ['has', 'point_count']],
-            paint: {
-              'circle-color': this.pointColor(),
-              'circle-radius': 5,
-              'circle-stroke-width': 2,
-              'circle-stroke-color': '#fff',
-            },
-          });
-
-          this.setupInteractions(map);
-        }
-      }
-    });
   }
 
   ngOnInit() {
@@ -180,6 +118,76 @@ export class MapClusterLayerComponent<P = any> implements OnInit, OnDestroy {
     this.clusterLayerId = `clusters-${this.instanceId}`;
     this.clusterCountLayerId = `cluster-count-${this.instanceId}`;
     this.unclusteredLayerId = `unclustered-point-${this.instanceId}`;
+  }
+
+  private addLayers(map: maplibregl.Map) {
+    if (map.getSource(this.sourceId)) return;
+
+    map.addSource(this.sourceId, {
+      type: 'geojson',
+      data: this.data() as any,
+      cluster: true,
+      clusterMaxZoom: this.clusterMaxZoom(),
+      clusterRadius: this.clusterRadius(),
+    });
+
+    map.addLayer({
+      id: this.clusterLayerId,
+      type: 'circle',
+      source: this.sourceId,
+      filter: ['has', 'point_count'],
+      paint: {
+        'circle-color': [
+          'step',
+          ['get', 'point_count'],
+          this.clusterColors()[0],
+          this.clusterThresholds()[0],
+          this.clusterColors()[1],
+          this.clusterThresholds()[1],
+          this.clusterColors()[2],
+        ],
+        'circle-radius': [
+          'step',
+          ['get', 'point_count'],
+          20,
+          this.clusterThresholds()[0],
+          30,
+          this.clusterThresholds()[1],
+          40,
+        ],
+        'circle-stroke-width': 1,
+        'circle-stroke-color': '#fff',
+        'circle-opacity': 0.85,
+      },
+    });
+
+    map.addLayer({
+      id: this.clusterCountLayerId,
+      type: 'symbol',
+      source: this.sourceId,
+      filter: ['has', 'point_count'],
+      layout: {
+        'text-field': '{point_count_abbreviated}',
+        'text-font': ['Open Sans Regular'], // Note: font depends on map style
+        'text-size': 12,
+      },
+      paint: { 'text-color': '#fff' },
+    });
+
+    map.addLayer({
+      id: this.unclusteredLayerId,
+      type: 'circle',
+      source: this.sourceId,
+      filter: ['!', ['has', 'point_count']],
+      paint: {
+        'circle-color': this.pointColor(),
+        'circle-radius': 5,
+        'circle-stroke-width': 2,
+        'circle-stroke-color': '#fff',
+      },
+    });
+
+    this.setupInteractions(map);
   }
 
   private setupInteractions(map: maplibregl.Map) {

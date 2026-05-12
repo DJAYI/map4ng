@@ -9,78 +9,75 @@ import {
   OnDestroy,
   ChangeDetectionStrategy,
   inject,
+  afterNextRender,
 } from '@angular/core';
 import { MAP_INSTANCE } from '../../tokens/map.tokens';
 import { Map } from 'maplibre-gl';
+import { 
+  LucidePlus, 
+  LucideMinus, 
+  LucideMapPin, 
+  LucideMaximize, 
+  LucideLoaderCircle,
+  provideLucideIcons
+} from '@lucide/angular';
+import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'map-controls',
   standalone: true,
-  imports: [],
+  imports: [
+    CommonModule, 
+    LucidePlus, 
+    LucideMinus, 
+    LucideMapPin, 
+    LucideMaximize, 
+    LucideLoaderCircle
+  ],
+  providers: [
+    provideLucideIcons(
+      LucidePlus, 
+      LucideMinus, 
+      LucideMapPin, 
+      LucideMaximize, 
+      LucideLoaderCircle
+    )
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
-      [class]="
-        'absolute z-10 flex flex-col gap-1.5 ' +
-        positionClass +
-        ' ' +
-        className()
-      "
+      class="absolute z-10 flex flex-col gap-1.5"
+      [class]="positionClasses"
+      [class]="className()"
     >
       @if (showZoom()) {
         <div
-          class="border-border bg-background flex flex-col overflow-hidden rounded-md border shadow-sm [&>button:not(:last-child)]:border-b"
+          class="flex flex-col overflow-hidden rounded-md border border-border bg-background shadow-sm"
         >
           <button
             (click)="handleZoomIn()"
-            class="flex size-8 items-center justify-center transition-all first:rounded-t-md last:rounded-b-md hover:bg-accent dark:hover:bg-accent/40 focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50"
+            class="flex size-8 items-center justify-center border-b border-border transition-all first:rounded-t-md last:rounded-b-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
             aria-label="Zoom in"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="size-4"
-            >
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
+            <svg lucidePlus class="size-4"></svg>
           </button>
           <button
             (click)="handleZoomOut()"
-            class="flex size-8 items-center justify-center transition-all first:rounded-t-md last:rounded-b-md hover:bg-accent dark:hover:bg-accent/40 focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50"
+            class="flex size-8 items-center justify-center transition-all first:rounded-t-md last:rounded-b-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
             aria-label="Zoom out"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="size-4"
-            >
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
+            <svg lucideMinus class="size-4"></svg>
           </button>
         </div>
       }
+      
       @if (showCompass()) {
         <div
-          class="border-border bg-background flex flex-col overflow-hidden rounded-md border shadow-sm"
+          class="flex flex-col overflow-hidden rounded-md border border-border bg-background shadow-sm"
         >
           <button
             (click)="handleResetBearing()"
-            class="flex size-8 items-center justify-center transition-all first:rounded-t-md last:rounded-b-md hover:bg-accent dark:hover:bg-accent/40 focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50"
+            class="flex size-8 items-center justify-center transition-all first:rounded-t-md last:rounded-b-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
             aria-label="Reset bearing to north"
           >
             <svg
@@ -97,81 +94,36 @@ import { Map } from 'maplibre-gl';
           </button>
         </div>
       }
+      
       @if (showLocate()) {
         <div
-          class="border-border bg-background flex flex-col overflow-hidden rounded-md border shadow-sm"
+          class="flex flex-col overflow-hidden rounded-md border border-border bg-background shadow-sm"
         >
           <button
             (click)="handleLocate()"
             [disabled]="waitingForLocation()"
-            class="flex size-8 items-center justify-center transition-all first:rounded-t-md last:rounded-b-md hover:bg-accent dark:hover:bg-accent/40 focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50"
+            class="flex size-8 items-center justify-center transition-all first:rounded-t-md last:rounded-b-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
             aria-label="Find my location"
           >
             @if (waitingForLocation()) {
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                class="size-4 animate-spin"
-              >
-                <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
-              </svg>
+              <svg lucideLoaderCircle class="size-4 animate-spin"></svg>
             } @else {
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                class="size-4"
-              >
-                <line x1="2" y1="12" x2="5" y2="12"></line>
-                <line x1="19" y1="12" x2="22" y2="12"></line>
-                <line x1="12" y1="2" x2="12" y2="5"></line>
-                <line x1="12" y1="19" x2="12" y2="22"></line>
-                <circle cx="12" cy="12" r="7"></circle>
-                <circle cx="12" cy="12" r="3"></circle>
-              </svg>
+              <svg lucideMapPin class="size-4"></svg>
             }
           </button>
         </div>
       }
+      
       @if (showFullscreen()) {
         <div
-          class="border-border bg-background flex flex-col overflow-hidden rounded-md border shadow-sm"
+          class="flex flex-col overflow-hidden rounded-md border border-border bg-background shadow-sm"
         >
           <button
             (click)="handleFullscreen()"
-            class="flex size-8 items-center justify-center transition-all first:rounded-t-md last:rounded-b-md hover:bg-accent dark:hover:bg-accent/40 focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50"
+            class="flex size-8 items-center justify-center transition-all first:rounded-t-md last:rounded-b-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
             aria-label="Toggle fullscreen"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="size-4"
-            >
-              <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
-              <path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
-              <path d="M3 16v3a2 2 0 0 0 2 2h3"></path>
-              <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
-            </svg>
+            <svg lucideMaximize class="size-4"></svg>
           </button>
         </div>
       }
@@ -180,9 +132,7 @@ import { Map } from 'maplibre-gl';
   encapsulation: ViewEncapsulation.None,
 })
 export class MapControlsComponent {
-  position = input<
-    'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
-  >('bottom-right');
+  position = input<'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'>('bottom-right');
   showZoom = input<boolean>(true);
   showCompass = input<boolean>(false);
   showLocate = input<boolean>(false);
@@ -193,18 +143,21 @@ export class MapControlsComponent {
   waitingForLocation = signal(false);
   compassTransform = signal('rotateX(0deg) rotateZ(0deg)');
 
-  get positionClass() {
+  get positionClasses(): string {
     const pos = this.position();
-    if (pos === 'top-left') return 'top-2 left-2';
-    if (pos === 'top-right') return 'top-2 right-2';
-    if (pos === 'bottom-left') return 'bottom-2 left-2';
-    return 'bottom-10 right-2';
+    const classes = {
+      'top-left': 'top-2 left-2',
+      'top-right': 'top-2 right-2',
+      'bottom-left': 'bottom-2 left-2',
+      'bottom-right': 'bottom-10 right-2',
+    };
+    return classes[pos];
   }
 
   private mapInstance = inject(MAP_INSTANCE);
 
   constructor() {
-    effect((onCleanup) => {
+    afterNextRender(() => {
       const map = this.mapInstance();
       if (!map) return;
 
@@ -217,7 +170,21 @@ export class MapControlsComponent {
       map.on('rotate', updateRotation);
       map.on('pitch', updateRotation);
       updateRotation();
+    });
 
+    effect((onCleanup) => {
+      const map = this.mapInstance();
+      if (!map) return;
+
+      const updateRotation = () => {
+        this.compassTransform.set(
+          `rotateX(${map.getPitch()}deg) rotateZ(${-map.getBearing()}deg)`
+        );
+      };
+
+      map.on('rotate', updateRotation);
+      map.on('pitch', updateRotation);
+      
       onCleanup(() => {
         map.off('rotate', updateRotation);
         map.off('pitch', updateRotation);
@@ -245,7 +212,7 @@ export class MapControlsComponent {
     if (!map) return;
 
     this.waitingForLocation.set(true);
-    if ('geolocation' in navigator) {
+    if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const coords = {
@@ -271,10 +238,12 @@ export class MapControlsComponent {
     const map = this.mapInstance();
     if (!map) return;
     const container = map.getContainer();
-    if (document.fullscreenElement) {
-      document.exitFullscreen();
-    } else {
-      container.requestFullscreen();
+    if (typeof document !== 'undefined') {
+      if (document.fullscreenElement) {
+        document.exitFullscreen();
+      } else {
+        container.requestFullscreen();
+      }
     }
   }
 }

@@ -1,12 +1,14 @@
 import {
   Component,
   input,
+  model,
   output,
   effect,
   OnDestroy,
   OnInit,
   ChangeDetectionStrategy,
   inject,
+  afterNextRender,
 } from '@angular/core';
 import { MAP_INSTANCE, MAP_LOADED } from '../../tokens/map.tokens';
 import maplibregl from 'maplibre-gl';
@@ -18,13 +20,16 @@ import maplibregl from 'maplibre-gl';
   template: ``,
 })
 export class MapPolygonComponent implements OnInit, OnDestroy {
-  coordinates = input.required<[number, number][][]>();
+  // Stateful inputs as models
+  coordinates = model.required<[number, number][][]>();
+  fillColor = model<string>('#3b82f6');
+  fillOpacity = model<number>(0.2);
+  strokeColor = model<string>('#3b82f6');
+  strokeWidth = model<number>(2);
+  strokeOpacity = model<number>(0.8);
+  
+  // Configuration inputs
   id = input<string>();
-  fillColor = input<string>('#3b82f6');
-  fillOpacity = input<number>(0.2);
-  strokeColor = input<string>('#3b82f6');
-  strokeWidth = input<number>(2);
-  strokeOpacity = input<number>(0.8);
   dashArray = input<number[]>();
   interactive = input<boolean>(true);
   beforeId = input<string>();
@@ -64,8 +69,19 @@ export class MapPolygonComponent implements OnInit, OnDestroy {
   }
 
   constructor() {
+    afterNextRender(() => {
+      const map = this.mapInstance();
+      if (this.isLoaded() && map && this.sourceId) {
+        if (!map.getSource(this.sourceId)) {
+          this.addLayers(map);
+        }
+      }
+    });
+
+    // Reactive synchronization
     effect(() => {
       const map = this.mapInstance();
+      const coords = this.coordinates();
       if (!this.isLoaded() || !map || !this.sourceId) return;
 
       const source = map.getSource(this.sourceId) as maplibregl.GeoJSONSource;
@@ -76,30 +92,28 @@ export class MapPolygonComponent implements OnInit, OnDestroy {
 
     effect(() => {
       const map = this.mapInstance();
+      const color = this.fillColor();
+      const opacity = this.fillOpacity();
       if (!this.isLoaded() || !map || !map.getLayer(this.fillLayerId)) return;
 
-      map.setPaintProperty(this.fillLayerId, 'fill-color', this.fillColor());
-      map.setPaintProperty(this.fillLayerId, 'fill-opacity', this.fillOpacity());
+      map.setPaintProperty(this.fillLayerId, 'fill-color', color);
+      map.setPaintProperty(this.fillLayerId, 'fill-opacity', opacity);
     });
 
     effect(() => {
       const map = this.mapInstance();
+      const color = this.strokeColor();
+      const width = this.strokeWidth();
+      const opacity = this.strokeOpacity();
+      const dash = this.dashArray();
+      
       if (!this.isLoaded() || !map || !map.getLayer(this.lineLayerId)) return;
 
-      map.setPaintProperty(this.lineLayerId, 'line-color', this.strokeColor());
-      map.setPaintProperty(this.lineLayerId, 'line-width', this.strokeWidth());
-      map.setPaintProperty(this.lineLayerId, 'line-opacity', this.strokeOpacity());
-      if (this.dashArray()) {
-        map.setPaintProperty(this.lineLayerId, 'line-dasharray', this.dashArray());
-      }
-    });
-
-    effect(() => {
-      const map = this.mapInstance();
-      if (this.isLoaded() && map && this.sourceId) {
-        if (!map.getSource(this.sourceId)) {
-          this.addLayers(map);
-        }
+      map.setPaintProperty(this.lineLayerId, 'line-color', color);
+      map.setPaintProperty(this.lineLayerId, 'line-width', width);
+      map.setPaintProperty(this.lineLayerId, 'line-opacity', opacity);
+      if (dash) {
+        map.setPaintProperty(this.lineLayerId, 'line-dasharray', dash);
       }
     });
   }
@@ -111,6 +125,8 @@ export class MapPolygonComponent implements OnInit, OnDestroy {
   }
 
   private addLayers(map: maplibregl.Map) {
+    if (map.getSource(this.sourceId)) return;
+
     map.addSource(this.sourceId, {
       type: 'geojson',
       data: this.buildGeoJSON(),

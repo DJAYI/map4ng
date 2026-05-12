@@ -10,11 +10,14 @@ import {
   OnInit,
   AfterContentInit,
   untracked,
+  viewChild,
+  contentChild,
   signal,
   ViewEncapsulation,
   ChangeDetectionStrategy,
   inject,
   PLATFORM_ID,
+  afterNextRender,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import maplibregl, { Marker, MarkerOptions } from 'maplibre-gl';
@@ -51,7 +54,7 @@ import { MarkerContentComponent } from './map-marker-content.component';
   ],
   encapsulation: ViewEncapsulation.None,
 })
-export class MapMarkerComponent implements OnInit, AfterContentInit, OnDestroy {
+export class MapMarkerComponent implements AfterContentInit, OnDestroy {
   @ViewChild('markerElement', { static: true })
   markerElement!: ElementRef<HTMLDivElement>;
 
@@ -98,14 +101,49 @@ export class MapMarkerComponent implements OnInit, AfterContentInit, OnDestroy {
   public markerInstance = inject(MARKER_INSTANCE);
 
   constructor() {
+    afterNextRender(() => {
+      const marker = new maplibregl.Marker({
+        ...this.options(),
+        element: this.markerElement.nativeElement,
+        draggable: this.draggable(),
+        offset: this.offset(),
+        rotation: this.rotation(),
+        rotationAlignment: this.rotationAlignment(),
+        pitchAlignment: this.pitchAlignment(),
+        anchor: this.anchor(),
+        color: this.color(),
+        scale: this.scale()
+      }).setLngLat([this.longitude(), this.latitude()]);
+
+      const element = marker.getElement();
+      element.addEventListener('click', (e) => this.onClick.emit(e));
+      element.addEventListener('mouseenter', (e) => this.onMouseEnter.emit(e));
+      element.addEventListener('mouseleave', (e) => this.onMouseLeave.emit(e));
+
+      marker.on('dragstart', () => {
+        const ll = marker.getLngLat();
+        this.onDragStart.emit({ lng: ll.lng, lat: ll.lat });
+      });
+      marker.on('drag', () => {
+        const ll = marker.getLngLat();
+        this.onDrag.emit({ lng: ll.lng, lat: ll.lat });
+      });
+      marker.on('dragend', () => {
+        const ll = marker.getLngLat();
+        this.onDragEnd.emit({ lng: ll.lng, lat: ll.lat });
+      });
+
+      this.markerInstance.set(marker);
+    });
+
     // Sync position
     effect(() => {
       const marker = this.markerInstance();
       if (
         this.isBrowser &&
         marker &&
-        (marker.getLngLat().lng !== this.longitude() ||
-          marker.getLngLat().lat !== this.latitude())
+        (Math.abs(marker.getLngLat().lng - this.longitude()) > 0.000001 ||
+          Math.abs(marker.getLngLat().lat - this.latitude()) > 0.000001)
       ) {
         marker.setLngLat([this.longitude(), this.latitude()]);
       }
@@ -167,43 +205,6 @@ export class MapMarkerComponent implements OnInit, AfterContentInit, OnDestroy {
         });
       }
     });
-  }
-
-  ngOnInit() {
-    if (!this.isBrowser) return;
-
-    const marker = new maplibregl.Marker({
-      ...this.options(),
-      element: this.markerElement.nativeElement,
-      draggable: this.draggable(),
-      offset: this.offset(),
-      rotation: this.rotation(),
-      rotationAlignment: this.rotationAlignment(),
-      pitchAlignment: this.pitchAlignment(),
-      anchor: this.anchor(),
-      color: this.color(),
-      scale: this.scale()
-    }).setLngLat([this.longitude(), this.latitude()]);
-
-    const element = marker.getElement();
-    element.addEventListener('click', (e) => this.onClick.emit(e));
-    element.addEventListener('mouseenter', (e) => this.onMouseEnter.emit(e));
-    element.addEventListener('mouseleave', (e) => this.onMouseLeave.emit(e));
-
-    marker.on('dragstart', () => {
-      const ll = marker.getLngLat();
-      this.onDragStart.emit({ lng: ll.lng, lat: ll.lat });
-    });
-    marker.on('drag', () => {
-      const ll = marker.getLngLat();
-      this.onDrag.emit({ lng: ll.lng, lat: ll.lat });
-    });
-    marker.on('dragend', () => {
-      const ll = marker.getLngLat();
-      this.onDragEnd.emit({ lng: ll.lng, lat: ll.lat });
-    });
-
-    this.markerInstance.set(marker);
   }
 
   ngAfterContentInit() {
