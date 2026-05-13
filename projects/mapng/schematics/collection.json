@@ -2,7 +2,7 @@
   "$schema": "../../../node_modules/@angular-devkit/schematics/collection-schema.json",
   "schematics": {
     "ng-add": {
-      "description": "Add @roujin/mapng to your project.",
+      "description": "Add mapcn-angular to your project.",
       "factory": "./ng-add/index#ngAdd"
     }
   }

@@ -1,5 +1,5 @@
 {
-  "name": "@roujin/mapng",
+  "name": "mapcn-angular",
   "version": "1.0.0",
   "description": "Independent Angular implementation of modern map components, inspired by mapcn.dev.",
   "author": "DJAYI",

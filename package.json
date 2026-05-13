@@ -1,6 +1,6 @@
 {
   "name": "mapng-workspace",
-  "version": "0.0.0",
+  "version": "0.1.5",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
@@ -9,7 +9,6 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
-  "private": true,
   "packageManager": "npm@10.9.7",
   "dependencies": {
     "@angular/common": "^21.2.0",

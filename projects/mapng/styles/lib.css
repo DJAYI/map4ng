@@ -25,8 +25,8 @@
   --color-ring: #3b82f6;
   --radius: 0.5rem;
 
-  --animate-fade-in: fade-in 200ms ease-out;
-  --animate-zoom-in: zoom-in 200ms ease-out;
+  --animate-fade-in: fade-in 120ms ease-out;
+  --animate-zoom-in: zoom-in 120ms ease-out;
   --animate-pulse: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  --animate-spin: spin 1s linear infinite;
+  --animate-spin: spin .4s linear infinite;
 }
