@@ -57,14 +57,14 @@ export class MarkerPopupComponent implements OnDestroy {
   options = input<Omit<PopupOptions, 'className' | 'closeButton'>>({});
   onClose = output<void>();
 
-  private popup!: Popup;
+  private popupInstance = signal<Popup | null>(null);
   private isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private mapInstance = inject(MAP_INSTANCE);
   private markerInstance = inject(MARKER_INSTANCE);
 
   constructor() {
     afterNextRender(() => {
-      this.popup = new maplibregl.Popup({
+      const popup = new maplibregl.Popup({
         offset: 16,
         ...this.options(),
         closeButton: false,
@@ -72,35 +72,35 @@ export class MarkerPopupComponent implements OnDestroy {
 
       const contentNode = this.popupContainer.nativeElement
         .firstElementChild as HTMLElement;
-      this.popup.setDOMContent(contentNode);
+      popup.setDOMContent(contentNode);
 
-      this.popup.on('close', () => {
+      popup.on('close', () => {
         this.onClose.emit();
       });
       
-      const marker = this.markerInstance();
-      if (marker) {
-        marker.setPopup(this.popup);
-      }
+      this.popupInstance.set(popup);
     });
 
     effect(() => {
       const marker = this.markerInstance();
-      if (this.isBrowser && marker && this.popup) {
+      const popup = this.popupInstance();
+      if (this.isBrowser && marker && popup) {
         untracked(() => {
-          marker.setPopup(this.popup);
+          marker.setPopup(popup);
         });
       }
     });
   }
 
   handleClose() {
-    if (this.popup) this.popup.remove();
+    const popup = this.popupInstance();
+    if (popup) popup.remove();
   }
 
   ngOnDestroy() {
-    if (this.popup) {
-      this.popup.remove();
+    const popup = this.popupInstance();
+    if (popup) {
+      popup.remove();
     }
   }
 }

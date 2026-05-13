@@ -58,13 +58,13 @@ export class MapPopupComponent implements OnDestroy {
   options = input<Omit<PopupOptions, 'className' | 'closeButton'>>({});
   onClose = output<void>();
 
-  private popup!: Popup;
+  private popupInstance = signal<Popup | null>(null);
   private isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private mapInstance = inject(MAP_INSTANCE);
 
   constructor() {
     afterNextRender(() => {
-      this.popup = new maplibregl.Popup({
+      const popup = new maplibregl.Popup({
         offset: 16,
         ...this.options(),
         closeButton: false,
@@ -72,40 +72,46 @@ export class MapPopupComponent implements OnDestroy {
 
       const contentNode = this.popupContainer.nativeElement
         .firstElementChild as HTMLElement;
-      this.popup.setDOMContent(contentNode);
+      popup.setDOMContent(contentNode);
 
-      this.popup.on('close', () => {
+      popup.on('close', () => {
         this.onClose.emit();
       });
+
+      this.popupInstance.set(popup);
     });
 
     // Sync position
     effect(() => {
       const lng = this.longitude();
       const lat = this.latitude();
-      if (this.isBrowser && this.popup && this.popup.isOpen()) {
-        this.popup.setLngLat([lng, lat]);
+      const popup = this.popupInstance();
+      if (this.isBrowser && popup && popup.isOpen()) {
+        popup.setLngLat([lng, lat]);
       }
     });
 
     // Add to map
     effect(() => {
       const map = this.mapInstance();
-      if (this.isBrowser && map && this.popup) {
+      const popup = this.popupInstance();
+      if (this.isBrowser && map && popup) {
         untracked(() => {
-          this.popup.setLngLat([this.longitude(), this.latitude()]).addTo(map);
+          popup.setLngLat([this.longitude(), this.latitude()]).addTo(map);
         });
       }
     });
   }
 
   handleClose() {
-    if (this.popup) this.popup.remove();
+    const popup = this.popupInstance();
+    if (popup) popup.remove();
   }
 
   ngOnDestroy() {
-    if (this.popup) {
-      this.popup.remove();
+    const popup = this.popupInstance();
+    if (popup) {
+      popup.remove();
     }
   }
 }

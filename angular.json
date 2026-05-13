@@ -10,7 +10,7 @@
       "projectType": "library",
       "root": "projects/mapng",
       "sourceRoot": "projects/mapng/src",
-      "prefix": "lib",
+      "prefix": "map4ng",
       "architect": {
         "build": {
           "builder": "@angular/build:ng-packagr",

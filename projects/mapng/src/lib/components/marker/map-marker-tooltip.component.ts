@@ -44,7 +44,7 @@ export class MarkerTooltipComponent implements OnDestroy {
     Omit<PopupOptions, 'className' | 'closeButton' | 'closeOnClick'>
   >({});
 
-  private tooltip!: Popup;
+  private tooltipInstance = signal<Popup | null>(null);
   private isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private mapInstance = inject(MAP_INSTANCE);
   private markerInstance = inject(MARKER_INSTANCE);
@@ -52,15 +52,19 @@ export class MarkerTooltipComponent implements OnDestroy {
   private show = () => {
     const map = this.mapInstance();
     const marker = this.markerInstance();
-    if (map && marker && this.tooltip) {
-      this.tooltip.setLngLat(marker.getLngLat()).addTo(map);
+    const tooltip = this.tooltipInstance();
+    if (map && marker && tooltip) {
+      tooltip.setLngLat(marker.getLngLat()).addTo(map);
     }
   };
-  private hide = () => this.tooltip && this.tooltip.remove();
+  private hide = () => {
+    const tooltip = this.tooltipInstance();
+    if (tooltip) tooltip.remove();
+  };
 
   constructor() {
     afterNextRender(() => {
-      this.tooltip = new maplibregl.Popup({
+      const tooltip = new maplibregl.Popup({
         offset: 16,
         ...this.options(),
         closeOnClick: true,
@@ -69,12 +73,15 @@ export class MarkerTooltipComponent implements OnDestroy {
 
       const contentNode = this.tooltipContainer.nativeElement
         .firstElementChild as HTMLElement;
-      this.tooltip.setDOMContent(contentNode);
+      tooltip.setDOMContent(contentNode);
+
+      this.tooltipInstance.set(tooltip);
     });
 
     effect(() => {
       const marker = this.markerInstance();
-      if (this.isBrowser && marker && this.tooltip) {
+      const tooltip = this.tooltipInstance();
+      if (this.isBrowser && marker && tooltip) {
         const element = marker.getElement();
         element.addEventListener('mouseenter', this.show);
         element.addEventListener('mouseleave', this.hide);
@@ -83,7 +90,8 @@ export class MarkerTooltipComponent implements OnDestroy {
   }
 
   ngOnDestroy() {
-    if (this.tooltip) this.tooltip.remove();
+    const tooltip = this.tooltipInstance();
+    if (tooltip) tooltip.remove();
     const marker = this.markerInstance();
     if (this.isBrowser && marker) {
       const element = marker.getElement();
