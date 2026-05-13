@@ -4,8 +4,8 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build && npm run build:schematics && node scripts/build-css.js && cd dist/map4ng && npm pack",
-    "build:schematics": "tsc -p projects/mapng/schematics/tsconfig.schematics.json && copy projects\\mapng\\schematics\\collection.json dist\\map4ng\\schematics\\collection.json && copy projects\\mapng\\schematics\\package.json dist\\map4ng\\schematics\\package.json",
+    "build": "ng build && npm run build:schematics && node scripts/post-build.js && cd dist/map4ng && npm pack",
+    "build:schematics": "npx tsc -p projects/mapng/schematics/tsconfig.schematics.json",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
