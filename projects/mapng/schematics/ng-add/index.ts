@@ -63,8 +63,8 @@ function addStyles(): Rule {
 
       if (mainStylePath && tree.exists(mainStylePath)) {
         let content = tree.read(mainStylePath)?.toString('utf-8') || '';
-        const importStr = '@import "mapcn-angular/styles/lib.css";';
-        const sourceStr = '@source "../node_modules/mapcn-angular";';
+        const importStr = '@import "map4ng/styles/lib.css";';
+        const sourceStr = '@source "../node_modules/map4ng";';
         const pluginStr = '@plugin "tailwindcss-animate";';
 
         let modified = false;
@@ -121,7 +121,7 @@ function addStyles(): Rule {
 
 export function ngAdd(): Rule {
   return (tree: Tree, context: SchematicContext) => {
-    context.logger.info('🚀 Configuring mapcn-angular...');
+    context.logger.info('🚀 Configuring map4ng...');
 
     return chain([
       addDependencies(),
