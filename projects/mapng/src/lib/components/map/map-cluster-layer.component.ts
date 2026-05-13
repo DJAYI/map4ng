@@ -54,12 +54,12 @@ export class MapClusterLayerComponent<P = GeoJSON.GeoJsonProperties> implements 
   private isLoaded = inject(MAP_LOADED);
 
   constructor() {
-    afterNextRender(() => {
+    // Add layers when map is loaded
+    effect(() => {
       const map = this.mapInstance();
-      if (this.isLoaded() && map && this.sourceId) {
-        if (!map.getSource(this.sourceId)) {
-          this.addLayers(map);
-        }
+      const loaded = this.isLoaded();
+      if (loaded && map && this.sourceId && !map.getSource(this.sourceId)) {
+        this.addLayers(map);
       }
     });
 
