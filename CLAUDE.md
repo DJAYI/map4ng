@@ -13,24 +13,25 @@ Angular/TypeScript coding rules live in AGENTS.md:
 ## Commands
 
 ```bash
-npm run build     # Full release build: ng-packagr → schematics (tsc) → scripts/post-build.js (CSS) → npm pack
-npx ng build mapng  # Compile the library only (no CSS or schematics)
-npm start         # Demo app at http://localhost:4200
-npm run watch     # Development build in watch mode
+pnpm run build     # Release build, scripts/build.js: ng-packagr, schematics and CSS in parallel, then npm pack
+pnpm exec ng build mapng  # Compile the library only (no CSS or schematics)
+pnpm start         # Demo app at http://localhost:4200
+pnpm run watch     # Development build in watch mode
 
-npx ng test --watch=false                                             # All tests once
-npx ng test --watch=false --include='**/map-route.component.spec.ts'  # One spec file
-npx ng test --watch=false --filter='MapRouteComponent'                # By suite/test name (regex)
+pnpm exec ng test --watch=false                                             # All tests once
+pnpm exec ng test --watch=false --include='**/map-route.component.spec.ts'  # One spec file
+pnpm exec ng test --watch=false --filter='MapRouteComponent'                # By suite/test name (regex)
 
-npm run e2e                                    # Browser tests (needs `npx playwright install chromium` once)
-npx playwright test layers.spec -g 'antimeridian'  # One file / one test
+pnpm run e2e                                    # Browser tests (needs `pnpm exec playwright install chromium` once)
+pnpm exec playwright test layers.spec -g 'antimeridian'  # One file / one test
 
-npx prettier --write --print-width 100 --single-quote <file>  # There is no config file
+pnpm exec prettier --write --print-width 100 --single-quote <file>  # There is no config file
 ```
 
-- `npm run e2e` starts both apps by itself, but outside CI it reuses servers already running on ports 4200 and 4300. Those must be up to date with the source.
+- `pnpm run e2e` starts both apps by itself, but outside CI it reuses servers already running on ports 4200 and 4300. Those must be up to date with the source.
 - No linter is configured.
-- `overrides` in the root `package.json` force patched versions of packages that Angular 21's tools pin to vulnerable ones. `tar` 8 is not compatible with `pacote`, so `ng add` with a local file or a git URL fails inside this repository; everything else works. Remove the overrides when moving to Angular 22, which also raises the minimum Angular version of the library's users.
+- The package manager is pnpm. It only exposes declared dependencies, so add to `package.json` everything that is imported.
+- `overrides` in `pnpm-workspace.yaml` force patched versions of packages that Angular 21's tools pin to vulnerable ones. `tar` 8 is not compatible with `pacote`, so `ng add` with a local file or a git URL fails inside this repository; everything else works. Remove the overrides when moving to Angular 22, which also raises the minimum Angular version of the library's users.
 - Tests run on Vitest in jsdom through `@angular/build:unit-test`.
 
 ## Architecture
@@ -64,10 +65,10 @@ Every text for screen readers comes from `MAP_LABELS` (`tokens/map-labels.ts`), 
 
 ### Packaging
 
-- `projects/mapng/styles/lib.css` holds the Tailwind theme tokens and imports the MapLibre CSS. `scripts/build-css.js` compiles it to `dist/map4ng/styles/lib.css`, outside ng-packagr. Keep `source(none)` on the Tailwind import: without it Tailwind scans the whole repository and publishes unrelated classes.
+- `projects/mapng/styles/lib.css` holds the Tailwind theme tokens and imports the MapLibre CSS. `scripts/build.js` compiles it to `dist/map4ng/styles/lib.css`, outside ng-packagr. Keep `source(none)` on the Tailwind import: without it Tailwind scans the whole repository and publishes unrelated classes.
 - `projects/mapng/schematics/ng-add` is compiled separately to CommonJS. It adds the peer dependencies and edits the consumer's main stylesheet. Its dependency versions are hardcoded, so keep them in line with `peerDependencies` in `projects/mapng/package.json`.
 - The published version is the one in `projects/mapng/package.json`, not the root `package.json`.
-- To release: update that version and `CHANGELOG.md` (Spanish), run `npm run build` and publish the tarball: `npm publish dist/map4ng-<version>.tgz`. Never leave a tarball inside `dist/map4ng`: it would be published too.
+- To release: update that version and `CHANGELOG.md` (Spanish), run `pnpm run build` and publish the tarball: `npm publish dist/map4ng-<version>.tgz`. Never leave a tarball inside `dist/map4ng`: it would be published too.
 - New public components must be exported from `projects/mapng/src/public-api.ts`.
 
 ## Tests

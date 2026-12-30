@@ -26,13 +26,14 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'npx ng serve e2e --watch=false --live-reload=false',
+      command: 'pnpm exec ng serve e2e --watch=false --live-reload=false',
       url: 'http://localhost:4300',
       reuseExistingServer: !isCI,
       timeout: 180_000,
     },
     {
-      command: 'npx ng serve demo --configuration production --watch=false --live-reload=false',
+      command:
+        'pnpm exec ng serve demo --configuration production --watch=false --live-reload=false',
       url: 'http://localhost:4200',
       reuseExistingServer: !isCI,
       timeout: 180_000,

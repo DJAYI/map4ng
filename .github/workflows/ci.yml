@@ -19,13 +19,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm test -- --watch=false
-      - run: npm run build
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test --watch=false
+      - run: pnpm run build
       - name: Check that the package includes what `ng add` needs
         run: tar tzf dist/map4ng-*.tgz | grep -x package/schematics/package.json
 
@@ -35,14 +36,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps --only-shell chromium
-      - run: npx tsc -p projects/e2e/tsconfig.spec.json
-      - run: npm run e2e
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm exec tsc -p projects/e2e/tsconfig.spec.json
+      - run: pnpm run e2e
       - uses: actions/upload-artifact@v5
         if: failure()
         with:

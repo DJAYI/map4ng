@@ -700,20 +700,20 @@ Si la aplicación cambia de idioma sin recargar, pasa un signal, o una función 
 
 ## Desarrollo
 
-Necesitas Node 22.12 o superior.
+Necesitas Node 22.12 o superior y [pnpm](https://pnpm.io/installation).
 
 ```bash
-npm install
-npm start          # Demo en http://localhost:4200
-npm test           # Tests unitarios
-npm run build      # Paquete para publicar, en dist
+pnpm install
+pnpm start         # Demo en http://localhost:4200
+pnpm test          # Tests unitarios
+pnpm run build     # Paquete para publicar, en dist
 ```
 
 Los tests de navegador usan MapLibre de verdad y comprueban la accesibilidad con AXE:
 
 ```bash
-npx playwright install --with-deps chromium   # Solo la primera vez
-npm run e2e
+pnpm exec playwright install --with-deps chromium   # Solo la primera vez
+pnpm run e2e
 ```
 
 ## Licencia

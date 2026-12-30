@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  InputSignal,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
 import { outputFromObservable } from '@angular/core/rxjs-interop';
 import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from 'maplibre-gl';
 import { Subject } from 'rxjs';
@@ -29,7 +36,9 @@ export interface MapClusterEvent {
   template: ``,
 })
 export class MapClusterLayerComponent<P = GeoJSON.GeoJsonProperties> {
-  readonly data = input.required<GeoJSON.FeatureCollection<GeoJSON.Point, P> | string>();
+  // Without an explicit type, the published one would depend on where @types/geojson is installed.
+  readonly data: InputSignal<GeoJSON.FeatureCollection<GeoJSON.Point, P> | string> =
+    input.required();
   readonly clusterMaxZoom = input(14);
   readonly clusterRadius = input(50);
   readonly clusterColors = input<[string, string, string]>(['#51bbd6', '#f1f075', '#f28cb1']);
