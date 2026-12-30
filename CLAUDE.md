@@ -13,7 +13,7 @@ Angular/TypeScript coding rules live in AGENTS.md:
 ## Commands
 
 ```bash
-pnpm run build     # Release build, scripts/build.js: ng-packagr, schematics and CSS in parallel, then npm pack
+pnpm run build     # Release build: ng-packagr → schematics (tsc) → CSS (Tailwind CLI) → npm pack
 pnpm exec ng build mapng  # Compile the library only (no CSS or schematics)
 pnpm start         # Demo app at http://localhost:4200
 pnpm run watch     # Development build in watch mode
@@ -65,8 +65,8 @@ Every text for screen readers comes from `MAP_LABELS` (`tokens/map-labels.ts`), 
 
 ### Packaging
 
-- `projects/mapng/styles/lib.css` holds the Tailwind theme tokens and imports the MapLibre CSS. `scripts/build.js` compiles it to `dist/map4ng/styles/lib.css`, outside ng-packagr. Keep `source(none)` on the Tailwind import: without it Tailwind scans the whole repository and publishes unrelated classes.
-- `projects/mapng/schematics/ng-add` is compiled separately to CommonJS. It adds the peer dependencies and edits the consumer's main stylesheet. Its dependency versions are hardcoded, so keep them in line with `peerDependencies` in `projects/mapng/package.json`.
+- `projects/mapng/styles/lib.css` holds the Tailwind theme tokens and imports the MapLibre CSS. the Tailwind CLI (`build:css`) compiles it to `dist/map4ng/styles/lib.css`, outside ng-packagr. Keep `source(none)` on the Tailwind import: without it Tailwind scans the whole repository and publishes unrelated classes.
+- `projects/mapng/schematics/ng-add` is compiled separately. It is a `.cts` file because the package is an ES module: as `.js`, Node would not load it and `ng add` would silently do nothing. It adds the peer dependencies and edits the consumer's main stylesheet. Its dependency versions are hardcoded, so keep them in line with `peerDependencies` in `projects/mapng/package.json`.
 - The published version is the one in `projects/mapng/package.json`, not the root `package.json`.
 - To release: update that version and `CHANGELOG.md` (Spanish), run `pnpm run build` and publish the tarball: `npm publish dist/map4ng-<version>.tgz`. Never leave a tarball inside `dist/map4ng`: it would be published too.
 - New public components must be exported from `projects/mapng/src/public-api.ts`.
@@ -81,4 +81,4 @@ The unit tests do not run MapLibre, so cover rendering, events and accessibility
 
 ## Documentation
 
-`README.md` (Spanish) is the full API reference. The root copy and `projects/mapng/README.md` (the one published to npm) are identical; update both when the public API changes. npm shows the published copy outside the repository, so its images (`docs/images`) and links need absolute URLs. Keep every `typescript` example complete, so that it compiles when pasted.
+`README.md` (Spanish) is the full API reference. The root copy and `projects/mapng/README.md` (the one published to npm) are identical; update both when the public API changes. `LICENSE` also has a copy there, because ng-packagr only packs files inside the project. npm shows the published copy outside the repository, so its images (`docs/images`) and links need absolute URLs. Keep every `typescript` example complete, so that it compiles when pasted.

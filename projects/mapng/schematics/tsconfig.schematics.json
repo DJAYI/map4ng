@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "outDir": "../../../dist/schematics",
+    "outDir": "../../../dist/map4ng/schematics",
     "lib": ["es2022", "dom"],
     "types": ["node"],
     "module": "commonjs",
@@ -11,5 +11,5 @@
     "moduleResolution": "node",
     "rootDir": "."
   },
-  "include": ["**/*.ts"]
+  "include": ["**/*.cts"]
 }

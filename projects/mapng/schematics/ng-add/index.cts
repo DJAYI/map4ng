@@ -3,6 +3,7 @@ import { updateWorkspace } from '@schematics/angular/utility/workspace';
 import { NodePackageInstallTask } from '@angular-devkit/schematics/tasks';
 import {
   addPackageJsonDependency,
+  getPackageJsonDependency,
   NodeDependencyType,
 } from '@schematics/angular/utility/dependencies';
 
@@ -19,6 +20,8 @@ function addDependencies(): Rule {
     ];
 
     dependencies.forEach((dep) => {
+      // It can be in `devDependencies`, where Angular puts Tailwind: keep the version of the project.
+      if (getPackageJsonDependency(host, dep.name)) return;
       addPackageJsonDependency(host, {
         type: NodeDependencyType.Default,
         name: dep.name,

@@ -36,4 +36,5 @@
 - Los tipos ya no importan `geojson`, que la librería no declaraba como dependencia.
 - El CSS publicado ocupa un 24 % menos.
 - `ng add` vuelve a configurar los estilos y las dependencias: en las versiones anteriores solo instalaba el paquete.
+- `ng add` respeta las dependencias que ya tiene el proyecto, en lugar de duplicarlas.
 - `ng add` escribe las rutas correctas en proyectos anidados.

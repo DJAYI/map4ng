@@ -28,7 +28,7 @@ jobs:
       - run: pnpm test --watch=false
       - run: pnpm run build
       - name: Check that the package includes what `ng add` needs
-        run: tar tzf dist/map4ng-*.tgz | grep -x package/schematics/package.json
+        run: tar tzf dist/map4ng-*.tgz | grep -x package/schematics/ng-add/index.cjs
 
   e2e:
     name: Browser tests
