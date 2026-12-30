@@ -12,6 +12,9 @@
     "e2e": "playwright test"
   },
   "packageManager": "npm@10.9.7",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "dependencies": {
     "@angular/common": "^21.2.28",
     "@angular/compiler": "^21.2.28",
@@ -30,7 +33,6 @@
   },
   "devDependencies": {
     "@angular-devkit/schematics": "^21.2.34",
-    "@angular-devkit/schematics-cli": "^21.2.34",
     "@angular/build": "^21.2.34",
     "@angular/cli": "^21.2.34",
     "@angular/compiler-cli": "^21.2.28",
@@ -39,13 +41,17 @@
     "@schematics/angular": "^21.2.34",
     "@types/node": "^25.7.0",
     "autoprefixer": "^10.5.0",
-    "cssnano": "^8.0.1",
     "jsdom": "^28.0.0",
     "ng-packagr": "^21.2.0",
-    "postcss-import": "^16.1.1",
-    "postcss-prefix-selector": "^2.1.1",
     "prettier": "^3.8.1",
     "typescript": "~5.9.2",
     "vitest": "^4.0.8"
+  },
+  "overrides": {
+    "beasties": "^0.5.7",
+    "glob": "^15.0.20",
+    "minimatch": "^11.0.31",
+    "semver@^7.0.0": "^7.8.6",
+    "tar": "^8.2.3"
   }
 }

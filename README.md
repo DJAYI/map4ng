@@ -700,6 +700,8 @@ Si la aplicación cambia de idioma sin recargar, pasa un signal, o una función 
 
 ## Desarrollo
 
+Necesitas Node 22.12 o superior.
+
 ```bash
 npm install
 npm start          # Demo en http://localhost:4200

@@ -30,6 +30,7 @@ npx prettier --write --print-width 100 --single-quote <file>  # There is no conf
 
 - `npm run e2e` starts both apps by itself, but outside CI it reuses servers already running on ports 4200 and 4300. Those must be up to date with the source.
 - No linter is configured.
+- `overrides` in the root `package.json` force patched versions of packages that Angular 21's tools pin to vulnerable ones. `tar` 8 is not compatible with `pacote`, so `ng add` with a local file or a git URL fails inside this repository; everything else works. Remove the overrides when moving to Angular 22, which also raises the minimum Angular version of the library's users.
 - Tests run on Vitest in jsdom through `@angular/build:unit-test`.
 
 ## Architecture
