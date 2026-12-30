@@ -28,7 +28,7 @@ describe('MapRouteComponent', () => {
   it('should add source and layer on init', () => {
     fixture.detectChanges();
     expect(mockMapInstance.addSource).toHaveBeenCalled();
-    expect(mockMapInstance.addLayer).toHaveBeenCalledWith(expect.objectContaining({ type: 'line' }));
+    expect(mockMapInstance.addLayer).toHaveBeenCalledWith(expect.objectContaining({ type: 'line' }), undefined);
   });
 
   it('should sync color and width', () => {

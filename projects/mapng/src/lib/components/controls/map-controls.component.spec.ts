@@ -103,4 +103,37 @@ describe('MapControlsComponent', () => {
     
     vi.unstubAllGlobals();
   });
+
+  describe('when the location is not available', () => {
+    const locate = (geolocation?: object) => {
+      fixture.componentRef.setInput('showLocate', true);
+      fixture.detectChanges();
+      vi.stubGlobal('navigator', geolocation ? { geolocation } : {});
+      const errors: unknown[] = [];
+      component.onLocateError.subscribe((error) => errors.push(error));
+      const button = fixture.nativeElement.querySelector('[aria-label="Find my location"]');
+      button.click();
+      fixture.detectChanges();
+      return { errors, button };
+    };
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it.each([
+      [1, 'permission-denied'],
+      [2, 'position-unavailable'],
+      [3, 'timeout'],
+    ])('should report the browser error %i as %s', (code, expected) => {
+      const { errors, button } = locate({
+        getCurrentPosition: (_: unknown, fail: (error: object) => void) =>
+          fail({ code, message: 'why' }),
+      });
+      expect(errors).toEqual([{ code: expected, message: 'why' }]);
+      expect(button.disabled).toBe(false);
+    });
+
+    it('should report browsers without geolocation', () => {
+      expect(locate().errors).toEqual([expect.objectContaining({ code: 'unsupported' })]);
+    });
+  });
 });

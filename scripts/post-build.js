@@ -31,27 +31,20 @@ try {
 console.log('📜 Copying Schematics...');
 const schematicFiles = [
   'schematics/collection.json',
-  'schematics/package.json',
-  'schematics/ng-add/index.js',
-  'schematics/ng-add/index.d.ts'
+  'schematics/package.json'
 ];
 
 schematicFiles.forEach(file => {
-  const src = path.join(projects, file);
-  const dest = path.join(dist, file);
-  if (fs.existsSync(src)) {
-    fs.copyFileSync(src, dest);
-    console.log(`✅ Copied ${file}`);
-  } else {
-    // Try to find in dist/mapng if they were compiled there (legacy)
-    const legacySrc = path.join(root, 'dist/mapng', file);
-    if (fs.existsSync(legacySrc)) {
-        fs.copyFileSync(legacySrc, dest);
-        console.log(`✅ Copied ${file} (from legacy dist)`);
-    } else {
-        console.warn(`⚠️ Warning: ${file} not found in ${src}`);
-    }
-  }
+  // The compiled schematics are already in dist: `build:schematics` writes them there.
+  fs.copyFileSync(path.join(projects, file), path.join(dist, file));
+  console.log(`✅ Copied ${file}`);
 });
+
+// ng-packagr leaves nested package.json files out of the package, but without this one Node loads
+// the schematics as ES modules and `ng add` silently does nothing.
+fs.appendFileSync(path.join(dist, '.npmignore'), '\n!schematics/package.json\n');
+
+// 4. Copy the license, which only exists at the root of the repository
+fs.copyFileSync(path.join(root, 'LICENSE'), path.join(dist, 'LICENSE'));
 
 console.log('✅ Post-build process completed!');

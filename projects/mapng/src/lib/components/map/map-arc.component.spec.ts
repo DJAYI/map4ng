@@ -66,4 +66,16 @@ describe('MapArcComponent', () => {
     
     expect(emitSpy).toHaveBeenCalled();
   });
+
+  it.each([
+    ['eastwards', 170, -170, 190],
+    ['westwards', -170, 170, -190],
+    ['inside the map', -90, 90, 90],
+  ])('should take the shortest way %s', (_, from, to, expected) => {
+    fixture.componentRef.setInput('data', [{ id: 1, from: [from, 0], to: [to, 10] }]);
+    fixture.detectChanges();
+    const { coordinates } = mockMapInstance.addSource.mock.calls[0][1].data.features[0].geometry;
+    expect(coordinates[0]).toEqual([from, 0]);
+    expect(coordinates.at(-1)).toEqual([expected, 10]);
+  });
 });

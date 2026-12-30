@@ -1,9 +1,15 @@
 {
   "name": "map4ng",
-  "version": "1.0.5",
+  "version": "2.0.0",
   "description": "Independent Angular implementation of modern map components, inspired by mapcn.dev.",
   "author": "DJAYI",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DJAYI/map4ng.git"
+  },
+  "homepage": "https://github.com/DJAYI/map4ng#readme",
+  "bugs": "https://github.com/DJAYI/map4ng/issues",
   "keywords": [
     "angular",
     "maplibre",
@@ -15,10 +21,11 @@
   "peerDependencies": {
     "@angular/common": ">=19.0.0",
     "@angular/core": ">=19.0.0",
-    "maplibre-gl": "^5.0.0",
+    "maplibre-gl": "^5.24.1",
     "tailwindcss": ">=4.0.0",
     "tailwindcss-animate": ">=1.0.0",
-    "@lucide/angular": "^1.14.0"
+    "@lucide/angular": "^1.14.0",
+    "rxjs": "^6.5.3 || ^7.4.0"
   },
   "dependencies": {
     "tslib": "^2.3.0"
@@ -27,16 +34,9 @@
     "./styles/lib.css"
   ],
   "exports": {
-    ".": {
-      "types": "./types/map4ng.d.ts",
-      "default": "./fesm2022/map4ng.mjs"
-    },
     "./styles/lib.css": {
       "style": "./styles/lib.css",
       "default": "./styles/lib.css"
-    },
-    "./package.json": {
-      "default": "./package.json"
     }
   },
   "schematics": "./schematics/collection.json"

@@ -1,0 +1,11 @@
+/* Applications import `map4ng/styles/lib.css`, already compiled. */
+@import '../../mapng/styles/lib.css';
+@source './';
+
+@layer base {
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+  }
+}
