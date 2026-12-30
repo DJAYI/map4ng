@@ -1,4 +1,5 @@
-@import "tailwindcss";
+/* Only scan the library: by default Tailwind scans the whole repository. */
+@import "tailwindcss" source(none);
 @plugin "tailwindcss-animate";
 @import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -29,4 +30,27 @@
   --animate-zoom-in: zoom-in 120ms ease-out;
   --animate-pulse: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   --animate-spin: spin .4s linear infinite;
+}
+
+/* In the theme layer, so that applications can override these from `@layer base`. */
+@layer theme {
+  .dark {
+    --color-background: #020817;
+    --color-foreground: #f8fafc;
+    --color-card: #020817;
+    --color-card-foreground: #f8fafc;
+    --color-popover: #020817;
+    --color-popover-foreground: #f8fafc;
+    --color-primary: #f8fafc;
+    --color-primary-foreground: #0f172a;
+    --color-secondary: #1e293b;
+    --color-secondary-foreground: #f8fafc;
+    --color-muted: #1e293b;
+    --color-muted-foreground: #94a3b8;
+    --color-accent: #1e293b;
+    --color-accent-foreground: #f8fafc;
+    --color-border: #1e293b;
+    --color-input: #1e293b;
+    --color-ring: #3b82f6;
+  }
 }

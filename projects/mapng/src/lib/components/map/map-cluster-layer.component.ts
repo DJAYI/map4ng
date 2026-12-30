@@ -1,183 +1,165 @@
 import {
-  Component,
-  input,
-  model,
-  output,
-  effect,
-  Inject,
-  signal,
-  OnDestroy,
-  OnInit,
   ChangeDetectionStrategy,
+  Component,
+  InputSignal,
+  computed,
   inject,
-  afterNextRender,
+  input,
 } from '@angular/core';
-import { MAP_INSTANCE, MAP_LOADED } from '../../tokens/map.tokens';
-import maplibregl from 'maplibre-gl';
+import { outputFromObservable } from '@angular/core/rxjs-interop';
+import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from 'maplibre-gl';
+import { Subject } from 'rxjs';
+import { MAP_INSTANCE } from '../../tokens/map.tokens';
+import {
+  createLayerId,
+  setPaint,
+  setSourceData,
+  syncWithMap,
+  useLayerInteractions,
+  useMapLayers,
+} from '../../utils/map-layer.utils';
+
+export interface MapClusterPointEvent<P = GeoJSON.GeoJsonProperties> {
+  feature: GeoJSON.Feature<GeoJSON.Point, P>;
+  coordinates: [number, number];
+}
+
+export interface MapClusterEvent {
+  clusterId: number;
+  coordinates: [number, number];
+  pointCount: number;
+}
 
 @Component({
   selector: 'map-cluster-layer',
-  standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: ``,
 })
-export class MapClusterLayerComponent<P = GeoJSON.GeoJsonProperties> implements OnInit, OnDestroy {
-  // Stateful inputs as models
-  data = model.required<GeoJSON.FeatureCollection<GeoJSON.Point, P> | string>();
-  clusterMaxZoom = model<number>(14);
-  clusterRadius = model<number>(50);
-  clusterColors = model<[string, string, string]>([
-    '#51bbd6',
-    '#f1f075',
-    '#f28cb1',
-  ]);
-  clusterThresholds = model<[number, number]>([100, 750]);
-  pointColor = model<string>('#3b82f6');
+export class MapClusterLayerComponent<P = GeoJSON.GeoJsonProperties> {
+  // Without an explicit type, the published one would depend on where @types/geojson is installed.
+  readonly data: InputSignal<GeoJSON.FeatureCollection<GeoJSON.Point, P> | string> =
+    input.required();
+  readonly clusterMaxZoom = input(14);
+  readonly clusterRadius = input(50);
+  readonly clusterColors = input<[string, string, string]>(['#51bbd6', '#f1f075', '#f28cb1']);
+  readonly clusterThresholds = input<[number, number]>([100, 750]);
+  readonly pointColor = input('#3b82f6');
+  /** Font of the cluster count. The glyphs of the map style must include it. */
+  readonly textFont = input<string[]>(['Open Sans Regular']);
 
-  onPointClick = output<{
-    feature: GeoJSON.Feature<GeoJSON.Point, P>;
-    coordinates: [number, number];
-  }>();
-  onClusterClick = output<{
-    clusterId: number;
-    coordinates: [number, number];
-    pointCount: number;
-  }>();
+  // Subjects, because `output()` does not tell whether it has listeners.
+  private readonly pointClicks = new Subject<MapClusterPointEvent<P>>();
+  private readonly clusterClicks = new Subject<MapClusterEvent>();
+  readonly onPointClick = outputFromObservable(this.pointClicks);
+  /** Replaces the default behavior of zooming in to expand the cluster. */
+  readonly onClusterClick = outputFromObservable(this.clusterClicks);
 
-  private sourceId!: string;
-  private clusterLayerId!: string;
-  private clusterCountLayerId!: string;
-  private unclusteredLayerId!: string;
-  private instanceId = Math.random().toString(36).substring(2, 9);
+  private readonly mapInstance = inject(MAP_INSTANCE);
+  private readonly instanceId = createLayerId();
+  private readonly sourceId = `cluster-source-${this.instanceId}`;
+  private readonly clusterLayerId = `clusters-${this.instanceId}`;
+  private readonly countLayerId = `cluster-count-${this.instanceId}`;
+  private readonly pointLayerId = `unclustered-point-${this.instanceId}`;
 
-  private mapInstance = inject(MAP_INSTANCE);
-  private isLoaded = inject(MAP_LOADED);
+  private readonly geoJson = computed(() => this.data() as GeoJSON.FeatureCollection | string);
+  private readonly clusterOptions = computed(() => ({
+    clusterMaxZoom: this.clusterMaxZoom(),
+    clusterRadius: this.clusterRadius(),
+  }));
+
+  // Last values given to the source, to avoid downloading or clustering the same data twice.
+  private appliedData?: GeoJSON.FeatureCollection | string;
+  private appliedOptions?: object;
+
+  private readonly clusterPaint = computed(() => {
+    const [small, medium, large] = this.clusterColors();
+    const [mediumFrom, largeFrom] = this.clusterThresholds();
+    const count = ['get', 'point_count'];
+    return {
+      'circle-color': ['step', count, small, mediumFrom, medium, largeFrom, large],
+      'circle-radius': ['step', count, 20, mediumFrom, 30, largeFrom, 40],
+    };
+  });
 
   constructor() {
-    // Add layers when map is loaded
-    effect(() => {
-      const map = this.mapInstance();
-      const loaded = this.isLoaded();
-      if (loaded && map && this.sourceId && !map.getSource(this.sourceId)) {
-        this.addLayers(map);
+    useMapLayers({
+      sourceId: () => this.sourceId,
+      layerIds: () => [this.pointLayerId, this.countLayerId, this.clusterLayerId],
+      add: (map) => this.addLayers(map),
+    });
+
+    syncWithMap((map) => {
+      const data = this.geoJson();
+      if (data === this.appliedData) return;
+      this.appliedData = data;
+      setSourceData(map, this.sourceId, data);
+    });
+
+    syncWithMap((map) => {
+      const options = this.clusterOptions();
+      if (options === this.appliedOptions) return;
+      this.appliedOptions = options;
+      map.getSource<GeoJSONSource>(this.sourceId)?.setClusterOptions({ cluster: true, ...options });
+    });
+
+    syncWithMap((map) => setPaint(map, this.clusterLayerId, this.clusterPaint()));
+    syncWithMap((map) => setPaint(map, this.pointLayerId, { 'circle-color': this.pointColor() }));
+    syncWithMap((map) => {
+      const font = this.textFont();
+      if (map.getLayer(this.countLayerId)) {
+        map.setLayoutProperty(this.countLayerId, 'text-font', font);
       }
     });
 
-    // Sync GeoJSON data (for non-URL data)
-    effect(() => {
-      const data = this.data();
-      if (!this.isLoaded() || !this.mapInstance() || typeof data === 'string' || !this.sourceId)
-        return;
-      const map = this.mapInstance()!;
-      const source = map.getSource(this.sourceId) as maplibregl.GeoJSONSource;
-      if (source) {
-        source.setData(data as any);
-      }
+    useLayerInteractions({
+      layerId: () => this.clusterLayerId,
+      click: (event) => this.handleClusterClick(event),
     });
-
-    // Sync styles
-    effect(() => {
-      if (!this.isLoaded() || !this.mapInstance()) return;
-      const map = this.mapInstance()!;
-      const colors = this.clusterColors();
-      const thresholds = this.clusterThresholds();
-
-      if (map.getLayer(this.clusterLayerId)) {
-        map.setPaintProperty(this.clusterLayerId, 'circle-color', [
-          'step',
-          ['get', 'point_count'],
-          colors[0],
-          thresholds[0],
-          colors[1],
-          thresholds[1],
-          colors[2],
-        ]);
-        map.setPaintProperty(this.clusterLayerId, 'circle-radius', [
-          'step',
-          ['get', 'point_count'],
-          20,
-          thresholds[0],
-          30,
-          thresholds[1],
-          40,
-        ]);
-      }
-
-      if (map.getLayer(this.unclusteredLayerId)) {
-        map.setPaintProperty(
-          this.unclusteredLayerId,
-          'circle-color',
-          this.pointColor()
-        );
-      }
+    useLayerInteractions({
+      layerId: () => this.pointLayerId,
+      pointer: () => this.pointClicks.observed,
+      click: (event) => this.handlePointClick(event),
     });
   }
 
-  ngOnInit() {
-    this.sourceId = `cluster-source-${this.instanceId}`;
-    this.clusterLayerId = `clusters-${this.instanceId}`;
-    this.clusterCountLayerId = `cluster-count-${this.instanceId}`;
-    this.unclusteredLayerId = `unclustered-point-${this.instanceId}`;
-  }
+  private addLayers(map: MapLibreMap): void {
+    const source = this.sourceId;
+    this.appliedData = this.geoJson();
+    this.appliedOptions = this.clusterOptions();
 
-  private addLayers(map: maplibregl.Map) {
-    if (map.getSource(this.sourceId)) return;
-
-    map.addSource(this.sourceId, {
+    map.addSource(source, {
       type: 'geojson',
-      data: this.data() as any,
+      data: this.appliedData,
       cluster: true,
-      clusterMaxZoom: this.clusterMaxZoom(),
-      clusterRadius: this.clusterRadius(),
+      ...this.clusterOptions(),
     });
-
     map.addLayer({
       id: this.clusterLayerId,
       type: 'circle',
-      source: this.sourceId,
+      source,
       filter: ['has', 'point_count'],
       paint: {
-        'circle-color': [
-          'step',
-          ['get', 'point_count'],
-          this.clusterColors()[0],
-          this.clusterThresholds()[0],
-          this.clusterColors()[1],
-          this.clusterThresholds()[1],
-          this.clusterColors()[2],
-        ],
-        'circle-radius': [
-          'step',
-          ['get', 'point_count'],
-          20,
-          this.clusterThresholds()[0],
-          30,
-          this.clusterThresholds()[1],
-          40,
-        ],
         'circle-stroke-width': 1,
         'circle-stroke-color': '#fff',
         'circle-opacity': 0.85,
       },
     });
-
     map.addLayer({
-      id: this.clusterCountLayerId,
+      id: this.countLayerId,
       type: 'symbol',
-      source: this.sourceId,
+      source,
       filter: ['has', 'point_count'],
       layout: {
         'text-field': '{point_count_abbreviated}',
-        'text-font': ['Open Sans Regular'], // Note: font depends on map style
+        'text-font': this.textFont(),
         'text-size': 12,
       },
       paint: { 'text-color': '#fff' },
     });
-
     map.addLayer({
-      id: this.unclusteredLayerId,
+      id: this.pointLayerId,
       type: 'circle',
-      source: this.sourceId,
+      source,
       filter: ['!', ['has', 'point_count']],
       paint: {
         'circle-color': this.pointColor(),
@@ -186,74 +168,46 @@ export class MapClusterLayerComponent<P = GeoJSON.GeoJsonProperties> implements 
         'circle-stroke-color': '#fff',
       },
     });
-
-    this.setupInteractions(map);
+    setPaint(map, this.clusterLayerId, this.clusterPaint());
   }
 
-  private setupInteractions(map: maplibregl.Map) {
-    map.on('click', this.clusterLayerId, async (e: any) => {
-      const features = map.queryRenderedFeatures(e.point, {
-        layers: [this.clusterLayerId],
-      });
-      if (!features.length) return;
+  private async handleClusterClick(event: MapLayerMouseEvent): Promise<void> {
+    const feature = event.features?.[0];
+    if (!feature) return;
 
-      const feature = features[0];
-      const clusterId = feature.properties?.['cluster_id'] as number;
-      const pointCount = feature.properties?.['point_count'] as number;
-      const coordinates = (feature.geometry as GeoJSON.Point)
-        .coordinates as [number, number];
+    const clusterId = feature.properties['cluster_id'] as number;
+    const pointCount = feature.properties['point_count'] as number;
+    const coordinates = (feature.geometry as GeoJSON.Point).coordinates as [number, number];
 
-      if ((this.onClusterClick as any).observed) {
-        this.onClusterClick.emit({ clusterId, coordinates, pointCount });
-      } else {
-        const source = map.getSource(this.sourceId) as maplibregl.GeoJSONSource;
-        const zoom = await source.getClusterExpansionZoom(clusterId);
+    if (this.clusterClicks.observed) {
+      this.clusterClicks.next({ clusterId, coordinates, pointCount });
+      return;
+    }
+
+    const map = event.target;
+    try {
+      const zoom = await map
+        .getSource<GeoJSONSource>(this.sourceId)
+        ?.getClusterExpansionZoom(clusterId);
+      if (zoom !== undefined && this.mapInstance() === map) {
         map.easeTo({ center: coordinates, zoom });
       }
-    });
-
-    map.on('click', this.unclusteredLayerId, (e: any) => {
-      if (!(this.onPointClick as any).observed || !e.features?.length) return;
-
-      const feature = e.features[0];
-      const coordinates = (feature.geometry as GeoJSON.Point).coordinates.slice() as [
-        number,
-        number
-      ];
-
-      // Handle world copies
-      while (Math.abs(e.lngLat.lng - coordinates[0]) > 180) {
-        coordinates[0] += e.lngLat.lng > coordinates[0] ? 360 : -360;
-      }
-
-      this.onPointClick.emit({
-        feature: feature as unknown as GeoJSON.Feature<GeoJSON.Point, P>,
-        coordinates,
-      });
-    });
-
-    const setCursor = (cursor: string) =>
-      (map.getCanvas().style.cursor = cursor);
-    map.on('mouseenter', this.clusterLayerId, () => setCursor('pointer'));
-    map.on('mouseleave', this.clusterLayerId, () => setCursor(''));
-    map.on('mouseenter', this.unclusteredLayerId, () =>
-      (this.onPointClick as any).observed && setCursor('pointer')
-    );
-    map.on('mouseleave', this.unclusteredLayerId, () => setCursor(''));
+    } catch {
+      // The data changed after the click and the cluster no longer exists.
+    }
   }
 
-  ngOnDestroy() {
-    const map = this.mapInstance();
-    if (map) {
-      try {
-        if (map.getLayer(this.unclusteredLayerId))
-          map.removeLayer(this.unclusteredLayerId);
-        if (map.getLayer(this.clusterCountLayerId))
-          map.removeLayer(this.clusterCountLayerId);
-        if (map.getLayer(this.clusterLayerId))
-          map.removeLayer(this.clusterLayerId);
-        if (map.getSource(this.sourceId)) map.removeSource(this.sourceId);
-      } catch (e) {}
-    }
+  private handlePointClick(event: MapLayerMouseEvent): void {
+    const feature = event.features?.[0];
+    if (!feature) return;
+
+    const [longitude, latitude] = (feature.geometry as GeoJSON.Point).coordinates;
+    // With several copies of the world visible, use the one that was clicked.
+    const worldOffset = Math.round((event.lngLat.lng - longitude) / 360) * 360;
+
+    this.pointClicks.next({
+      feature: feature as unknown as GeoJSON.Feature<GeoJSON.Point, P>,
+      coordinates: [longitude + worldOffset, latitude],
+    });
   }
 }

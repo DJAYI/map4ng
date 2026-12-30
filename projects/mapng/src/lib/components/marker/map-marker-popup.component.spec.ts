@@ -4,14 +4,6 @@ import { MAP_INSTANCE, MARKER_INSTANCE } from '../../tokens/map.tokens';
 import { signal } from '@angular/core';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
-vi.mock('maplibre-gl', async () => {
-  const { MockPopup } = await import('../../test-utils');
-  return {
-    default: { Popup: MockPopup },
-    Popup: MockPopup,
-  };
-});
-
 describe('MarkerPopupComponent', () => {
   let component: MarkerPopupComponent;
   let fixture: ComponentFixture<MarkerPopupComponent>;

@@ -1,148 +1,83 @@
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import type { LineLayerSpecification } from 'maplibre-gl';
 import {
-  Component,
-  input,
-  model,
-  output,
-  effect,
-  OnDestroy,
-  OnInit,
-  ChangeDetectionStrategy,
-  inject,
-  afterNextRender,
-} from '@angular/core';
-import { MAP_INSTANCE, MAP_LOADED } from '../../tokens/map.tokens';
-import maplibregl from 'maplibre-gl';
+  createLayerId,
+  setPaint,
+  setSourceData,
+  syncWithMap,
+  useLayerInteractions,
+  useMapLayers,
+} from '../../utils/map-layer.utils';
 
 @Component({
   selector: 'map-route',
-  standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: ``,
 })
-export class MapRouteComponent implements OnInit, OnDestroy {
-  // Stateful inputs as models
-  coordinates = model.required<[number, number][]>();
-  color = model<string>('#3b82f6');
-  width = model<number>(3);
-  opacity = model<number>(0.8);
-  
-  // Configuration inputs
-  id = input<string>();
-  dashArray = input<number[]>();
-  interactive = input<boolean>(true);
+export class MapRouteComponent {
+  readonly coordinates = input.required<[number, number][]>();
+  readonly color = input('#3b82f6');
+  readonly width = input(3);
+  readonly opacity = input(0.8);
+  readonly id = input<string>();
+  readonly dashArray = input<number[]>();
+  readonly interactive = input(true);
 
-  onClick = output<void>();
-  onMouseEnter = output<void>();
-  onMouseLeave = output<void>();
+  readonly onClick = output<void>();
+  readonly onMouseEnter = output<void>();
+  readonly onMouseLeave = output<void>();
 
-  private sourceId!: string;
-  private layerId!: string;
-  private instanceId = Math.random().toString(36).substring(2, 9);
+  private readonly fallbackId = createLayerId();
+  private readonly sourceId = computed(() => `route-source-${this.id() || this.fallbackId}`);
+  private readonly layerId = computed(() => `route-layer-${this.id() || this.fallbackId}`);
 
-  private mapInstance = inject(MAP_INSTANCE);
-  private isLoaded = inject(MAP_LOADED);
+  private readonly geoJson = computed<GeoJSON.FeatureCollection<GeoJSON.LineString>>(() => {
+    const coordinates = this.coordinates();
+    return {
+      type: 'FeatureCollection',
+      // A line needs two points: with fewer, the route is empty.
+      features:
+        coordinates.length < 2
+          ? []
+          : [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } }],
+    };
+  });
+
+  private readonly paint = computed<LineLayerSpecification['paint']>(() => ({
+    'line-color': this.color(),
+    'line-width': this.width(),
+    'line-opacity': this.opacity(),
+    'line-dasharray': this.dashArray(),
+  }));
 
   constructor() {
-    afterNextRender(() => {
-      const map = this.mapInstance();
-      if (this.isLoaded() && map && this.sourceId) {
-        if (!map.getSource(this.sourceId)) {
-          this.addLayers(map);
-        }
-      }
-    });
-
-    // Sync coordinates
-    effect(() => {
-      const coords = this.coordinates();
-      if (
-        !this.isLoaded() ||
-        !this.mapInstance() ||
-        coords.length < 2 ||
-        !this.sourceId
-      )
-        return;
-      const map = this.mapInstance()!;
-      const source = map.getSource(this.sourceId) as maplibregl.GeoJSONSource;
-      if (source) {
-        source.setData({
-          type: 'Feature',
-          properties: {},
-          geometry: { type: 'LineString', coordinates: coords },
-        });
-      }
-    });
-
-    // Sync paint properties
-    effect(() => {
-      const color = this.color();
-      const width = this.width();
-      const opacity = this.opacity();
-      const dash = this.dashArray();
-      
-      if (!this.isLoaded() || !this.mapInstance()) return;
-      const map = this.mapInstance()!;
-      if (map.getLayer(this.layerId)) {
-        map.setPaintProperty(this.layerId, 'line-color', color);
-        map.setPaintProperty(this.layerId, 'line-width', width);
-        map.setPaintProperty(this.layerId, 'line-opacity', opacity);
-        if (dash) {
-          map.setPaintProperty(this.layerId, 'line-dasharray', dash);
-        }
-      }
-    });
-  }
-
-  ngOnInit() {
-    this.sourceId = `route-source-${this.id() || this.instanceId}`;
-    this.layerId = `route-layer-${this.id() || this.instanceId}`;
-  }
-
-  private addLayers(map: maplibregl.Map) {
-    if (map.getSource(this.sourceId)) return;
-
-    map.addSource(this.sourceId, {
-      type: 'geojson',
-      data: {
-        type: 'Feature',
-        properties: {},
-        geometry: { type: 'LineString', coordinates: this.coordinates() },
+    useMapLayers({
+      sourceId: this.sourceId,
+      layerIds: () => [this.layerId()],
+      add: (map, beforeId) => {
+        map.addSource(this.sourceId(), { type: 'geojson', data: this.geoJson() });
+        map.addLayer(
+          {
+            id: this.layerId(),
+            type: 'line',
+            source: this.sourceId(),
+            layout: { 'line-join': 'round', 'line-cap': 'round' },
+          },
+          beforeId,
+        );
+        setPaint(map, this.layerId(), this.paint()!);
       },
     });
 
-    map.addLayer({
-      id: this.layerId,
-      type: 'line',
-      source: this.sourceId,
-      layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: {
-        'line-color': this.color(),
-        'line-width': this.width(),
-        'line-opacity': this.opacity(),
-        ...(this.dashArray() && { 'line-dasharray': this.dashArray() }),
-      },
+    syncWithMap((map) => setSourceData(map, this.sourceId(), this.geoJson()));
+    syncWithMap((map) => setPaint(map, this.layerId(), this.paint()!));
+
+    useLayerInteractions({
+      layerId: this.layerId,
+      enabled: this.interactive,
+      click: () => this.onClick.emit(),
+      enter: () => this.onMouseEnter.emit(),
+      leave: () => this.onMouseLeave.emit(),
     });
-
-    if (this.interactive()) {
-      map.on('click', this.layerId, () => this.onClick.emit());
-      map.on('mouseenter', this.layerId, () => {
-        map.getCanvas().style.cursor = 'pointer';
-        this.onMouseEnter.emit();
-      });
-      map.on('mouseleave', this.layerId, () => {
-        map.getCanvas().style.cursor = '';
-        this.onMouseLeave.emit();
-      });
-    }
-  }
-
-  ngOnDestroy() {
-    const map = this.mapInstance();
-    if (map) {
-      try {
-        if (map.getLayer(this.layerId)) map.removeLayer(this.layerId);
-        if (map.getSource(this.sourceId)) map.removeSource(this.sourceId);
-      } catch (e) {}
-    }
   }
 }

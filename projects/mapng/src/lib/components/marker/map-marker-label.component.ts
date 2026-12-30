@@ -1,20 +1,38 @@
-import { Component, input, ViewEncapsulation } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ViewEncapsulation,
+  computed,
+  input,
+} from '@angular/core';
+
+let nextId = 0;
 
 @Component({
   selector: 'marker-label',
-  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div [class]="'absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-foreground text-[10px] font-medium ' + positionClass + ' ' + className()">
+    <div
+      [id]="elementId"
+      [class]="
+        'absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-foreground text-[10px] font-medium ' +
+        positionClass() +
+        ' ' +
+        className()
+      "
+    >
       <ng-content></ng-content>
     </div>
   `,
-  encapsulation: ViewEncapsulation.None
+  encapsulation: ViewEncapsulation.None,
 })
 export class MarkerLabelComponent {
-  className = input<string>('');
-  position = input<'top' | 'bottom'>('top');
+  /** The marker uses this text as its accessible name. */
+  readonly elementId = `map-marker-label-${nextId++}`;
+  readonly className = input('');
+  readonly position = input<'top' | 'bottom'>('top');
 
-  get positionClass() {
-    return this.position() === 'top' ? 'bottom-full mb-1' : 'top-full mt-1';
-  }
+  protected readonly positionClass = computed(() =>
+    this.position() === 'top' ? 'bottom-full mb-1' : 'top-full mt-1',
+  );
 }

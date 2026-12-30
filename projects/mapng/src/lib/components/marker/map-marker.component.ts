@@ -1,37 +1,51 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   ElementRef,
-  ViewChild,
-  ContentChild,
+  OnDestroy,
+  ViewEncapsulation,
+  afterNextRender,
+  computed,
+  contentChild,
+  effect,
+  inject,
   input,
   output,
-  effect,
-  OnDestroy,
-  OnInit,
-  AfterContentInit,
+  signal,
   untracked,
   viewChild,
-  contentChild,
-  signal,
-  ViewEncapsulation,
-  ChangeDetectionStrategy,
-  inject,
-  PLATFORM_ID,
-  afterNextRender,
 } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
-import maplibregl, { Marker, MarkerOptions } from 'maplibre-gl';
+import { outputFromObservable } from '@angular/core/rxjs-interop';
+import { Subject } from 'rxjs';
+import maplibregl from 'maplibre-gl';
+import type { Alignment, Marker, MarkerOptions, PointLike, PositionAnchor } from 'maplibre-gl';
+import { MAP_LABELS } from '../../tokens/map-labels';
 import { MAP_INSTANCE, MARKER_INSTANCE } from '../../tokens/map.tokens';
 import { MarkerContentComponent } from './map-marker-content.component';
+import { MarkerLabelComponent } from './map-marker-label.component';
+import { MarkerPopupComponent } from './map-marker-popup.component';
+import { MarkerTooltipComponent } from './map-marker-tooltip.component';
+
+export type MarkerPosition = { lng: number; lat: number };
 
 @Component({
   selector: 'map-marker',
-  standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div #markerElement style="cursor: pointer;" [class]="className()">
+    <div
+      #markerElement
+      style="cursor: pointer;"
+      [class]="className()"
+      [attr.aria-label]="ariaLabel() || labels().marker"
+      [attr.aria-labelledby]="ariaLabel() ? null : textLabel()?.elementId"
+      [attr.tabindex]="focusable() ? 0 : null"
+      (click)="click$.next($event)"
+      (keydown)="handleKeydown($event)"
+      (mouseenter)="onMouseEnter.emit($event)"
+      (mouseleave)="onMouseLeave.emit($event)"
+    >
       <ng-content></ng-content>
-      @if (!hasCustomContent()) {
+      @if (!customContent()) {
         <div
           class="map-marker-default-dot"
           [style.background-color]="color()"
@@ -41,40 +55,36 @@ import { MarkerContentComponent } from './map-marker-content.component';
       }
     </div>
   `,
-  styles: [`
+  styles: `
     .map-marker-default-dot {
-       position: relative;
-       border-radius: 9999px;
-       border: 2px solid white;
-       box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+      position: relative;
+      border-radius: 9999px;
+      border: 2px solid white;
+      box-shadow:
+        0 4px 6px -1px rgb(0 0 0 / 0.1),
+        0 2px 4px -2px rgb(0 0 0 / 0.1);
     }
-  `],
-  providers: [
-    { provide: MARKER_INSTANCE, useFactory: () => signal<Marker | null>(null) },
-  ],
+  `,
+  providers: [{ provide: MARKER_INSTANCE, useFactory: () => signal<Marker | null>(null) }],
   encapsulation: ViewEncapsulation.None,
 })
-export class MapMarkerComponent implements AfterContentInit, OnDestroy {
-  @ViewChild('markerElement', { static: true })
-  markerElement!: ElementRef<HTMLDivElement>;
-
-  @ContentChild(MarkerContentComponent) customContent?: MarkerContentComponent;
-  hasCustomContent = signal(false);
-
-  longitude = input.required<number>();
-  latitude = input.required<number>();
-  className = input<string>('');
-  draggable = input<boolean>(false);
-  
-  offset = input<maplibregl.PointLike>();
-  rotation = input<number>(0);
-  rotationAlignment = input<maplibregl.Alignment>('auto');
-  pitchAlignment = input<maplibregl.Alignment>('auto');
-  anchor = input<any>('center');
-  color = input<string>('#3b82f6');
-  scale = input<number>(1);
-
-  options = input<
+export class MapMarkerComponent implements OnDestroy {
+  readonly longitude = input.required<number>();
+  readonly latitude = input.required<number>();
+  /** Name for screen readers. By default, the text of its `<marker-label>` if it has one. */
+  readonly ariaLabel = input<string>();
+  readonly className = input('');
+  readonly draggable = input(false);
+  readonly offset = input<PointLike>();
+  readonly rotation = input(0);
+  readonly rotationAlignment = input<Alignment>('auto');
+  readonly pitchAlignment = input<Alignment>('auto');
+  /** Only read when the marker is created: MapLibre cannot change it later. */
+  readonly anchor = input<PositionAnchor>('center');
+  readonly color = input('#3b82f6');
+  readonly scale = input(1);
+  /** Any other MapLibre option. Only read when the marker is created. */
+  readonly options = input<
     Omit<
       MarkerOptions,
       | 'element'
@@ -89,133 +99,99 @@ export class MapMarkerComponent implements AfterContentInit, OnDestroy {
     >
   >({});
 
-  onClick = output<MouseEvent>();
-  onMouseEnter = output<MouseEvent>();
-  onMouseLeave = output<MouseEvent>();
-  onDragStart = output<{ lng: number; lat: number }>();
-  onDrag = output<{ lng: number; lat: number }>();
-  onDragEnd = output<{ lng: number; lat: number }>();
+  protected readonly click$ = new Subject<MouseEvent>();
+  // Not `output()`, which cannot tell whether it has listeners.
+  readonly onClick = outputFromObservable(this.click$);
+  readonly onMouseEnter = output<MouseEvent>();
+  readonly onMouseLeave = output<MouseEvent>();
+  readonly onDragStart = output<MarkerPosition>();
+  readonly onDrag = output<MarkerPosition>();
+  readonly onDragEnd = output<MarkerPosition>();
 
-  private isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-  private mapInstance = inject(MAP_INSTANCE);
-  public markerInstance = inject(MARKER_INSTANCE);
+  readonly markerInstance = inject(MARKER_INSTANCE);
+
+  protected readonly labels = inject(MAP_LABELS);
+  protected readonly textLabel = contentChild(MarkerLabelComponent);
+  protected readonly customContent = contentChild(MarkerContentComponent);
+  /** Markers that do nothing are left out of the tab order. */
+  protected readonly focusable = computed(
+    () => this.hasClickListener() || !!this.popup() || !!this.tooltip(),
+  );
+  private readonly hasClickListener = signal(false);
+  private readonly popup = contentChild(MarkerPopupComponent);
+  private readonly tooltip = contentChild(MarkerTooltipComponent);
+  private readonly markerElement = viewChild.required<ElementRef<HTMLDivElement>>('markerElement');
+  private readonly mapInstance = inject(MAP_INSTANCE);
 
   constructor() {
     afterNextRender(() => {
-      const marker = new maplibregl.Marker({
-        ...this.options(),
-        element: this.markerElement.nativeElement,
-        draggable: this.draggable(),
-        offset: this.offset(),
-        rotation: this.rotation(),
-        rotationAlignment: this.rotationAlignment(),
-        pitchAlignment: this.pitchAlignment(),
-        anchor: this.anchor(),
-        color: this.color(),
-        scale: this.scale()
-      }).setLngLat([this.longitude(), this.latitude()]);
-
-      const element = marker.getElement();
-      element.addEventListener('click', (e) => this.onClick.emit(e));
-      element.addEventListener('mouseenter', (e) => this.onMouseEnter.emit(e));
-      element.addEventListener('mouseleave', (e) => this.onMouseLeave.emit(e));
-
-      marker.on('dragstart', () => {
-        const ll = marker.getLngLat();
-        this.onDragStart.emit({ lng: ll.lng, lat: ll.lat });
-      });
-      marker.on('drag', () => {
-        const ll = marker.getLngLat();
-        this.onDrag.emit({ lng: ll.lng, lat: ll.lat });
-      });
-      marker.on('dragend', () => {
-        const ll = marker.getLngLat();
-        this.onDragEnd.emit({ lng: ll.lng, lat: ll.lat });
-      });
-
-      this.markerInstance.set(marker);
+      this.hasClickListener.set(this.click$.observed);
+      this.createMarker();
     });
 
-    // Sync position
+    // One effect per input, so that dragging is not undone when an unrelated input changes.
     effect(() => {
-      const marker = this.markerInstance();
-      if (
-        this.isBrowser &&
-        marker &&
-        (Math.abs(marker.getLngLat().lng - this.longitude()) > 0.000001 ||
-          Math.abs(marker.getLngLat().lat - this.latitude()) > 0.000001)
-      ) {
-        marker.setLngLat([this.longitude(), this.latitude()]);
-      }
+      this.markerInstance()?.setLngLat([this.longitude(), this.latitude()]);
     });
-
-    // Sync draggability
     effect(() => {
-      const marker = this.markerInstance();
-      if (this.isBrowser && marker && marker.isDraggable() !== this.draggable()) {
-        marker.setDraggable(this.draggable());
-      }
+      this.markerInstance()?.setDraggable(this.draggable());
     });
-
-    // Sync offset
     effect(() => {
-      const marker = this.markerInstance();
-      const off = this.offset();
-      if (this.isBrowser && marker && off) {
-        marker.setOffset(off);
-      }
+      this.markerInstance()?.setOffset(this.offset() ?? [0, 0]);
     });
-
-    // Sync rotation
     effect(() => {
-      const marker = this.markerInstance();
-      const rot = this.rotation();
-      if (this.isBrowser && marker && marker.getRotation() !== rot) {
-        marker.setRotation(rot);
-      }
+      this.markerInstance()?.setRotation(this.rotation());
     });
-
-    // Sync rotation alignment
     effect(() => {
-      const marker = this.markerInstance();
-      const align = this.rotationAlignment();
-      if (this.isBrowser && marker && marker.getRotationAlignment() !== align) {
-        marker.setRotationAlignment(align);
-      }
+      this.markerInstance()?.setRotationAlignment(this.rotationAlignment());
     });
-
-    // Sync pitch alignment
     effect(() => {
-      const marker = this.markerInstance();
-      const align = this.pitchAlignment();
-      if (this.isBrowser && marker && marker.getPitchAlignment() !== align) {
-        marker.setPitchAlignment(align);
-      }
+      this.markerInstance()?.setPitchAlignment(this.pitchAlignment());
     });
 
-    // Add to map when map and marker are both ready
-    let isAdded = false;
     effect(() => {
       const map = this.mapInstance();
       const marker = this.markerInstance();
-      if (this.isBrowser && map && marker && !isAdded) {
-        untracked(() => {
-          marker.addTo(map);
-          isAdded = true;
-        });
-      }
+      if (map && marker) untracked(() => marker.addTo(map));
     });
   }
 
-  ngAfterContentInit() {
-    this.hasCustomContent.set(!!this.customContent);
+  ngOnDestroy(): void {
+    this.markerInstance()?.remove();
+    this.markerInstance.set(null);
   }
 
-  ngOnDestroy() {
-    const marker = this.markerInstance();
-    if (this.isBrowser && marker) {
-      marker.remove();
-      this.markerInstance.set(null);
+  /** Same result as a click, for `Enter` and the space bar. */
+  protected handleKeydown(event: KeyboardEvent): void {
+    // The content can have its own interactive elements.
+    if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) {
+      return;
     }
+    // Keeps the page from scrolling, and MapLibre from toggling the popup by itself.
+    event.preventDefault();
+    if (event.repeat) return;
+
+    // It does not bubble: for the map it would be a click at the position of the event.
+    event.currentTarget?.dispatchEvent(new MouseEvent('click'));
+    const marker = this.markerInstance();
+    if (marker?.getPopup()) marker.togglePopup();
+  }
+
+  private createMarker(): void {
+    const marker = new maplibregl.Marker({
+      ...this.options(),
+      element: this.markerElement().nativeElement,
+      anchor: this.anchor(),
+    }).setLngLat([this.longitude(), this.latitude()]);
+
+    const position = (): MarkerPosition => {
+      const { lng, lat } = marker.getLngLat();
+      return { lng, lat };
+    };
+    marker.on('dragstart', () => this.onDragStart.emit(position()));
+    marker.on('drag', () => this.onDrag.emit(position()));
+    marker.on('dragend', () => this.onDragEnd.emit(position()));
+
+    this.markerInstance.set(marker);
   }
 }

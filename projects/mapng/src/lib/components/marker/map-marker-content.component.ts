@@ -1,15 +1,15 @@
-import { Component, input, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewEncapsulation, input } from '@angular/core';
 
 @Component({
   selector: 'marker-content',
-  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div [class]="'cursor-pointer ' + className()">
       <ng-content></ng-content>
     </div>
   `,
-  encapsulation: ViewEncapsulation.None
+  encapsulation: ViewEncapsulation.None,
 })
 export class MarkerContentComponent {
-  className = input<string>('');
+  readonly className = input('');
 }

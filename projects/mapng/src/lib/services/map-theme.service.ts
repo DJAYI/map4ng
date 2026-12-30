@@ -1,77 +1,49 @@
-import {
-  Injectable,
-  signal,
-  Inject,
-  PLATFORM_ID,
-  OnDestroy,
-  inject,
-} from '@angular/core';
+import { DestroyRef, Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
 export type Theme = 'light' | 'dark';
 
-@Injectable({
-  providedIn: 'root',
-})
-export class MapThemeService implements OnDestroy {
+/** Follows the `light`/`dark` class of `<html>`, or the system preference when it has neither. */
+@Injectable({ providedIn: 'root' })
+export class MapThemeService {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-  readonly theme = signal<Theme>('light');
-  private observer: MutationObserver | null = null;
-  private mediaQuery: MediaQueryList | null = null;
+  private readonly currentTheme = signal<Theme>('light');
+  readonly theme = this.currentTheme.asReadonly();
 
   constructor() {
-    if (this.isBrowser) {
-      this.initThemeDetection();
-    }
+    if (this.isBrowser) this.watchTheme(inject(DestroyRef));
   }
 
-  toggleTheme() {
+  toggleTheme(): void {
+    this.setTheme(this.theme() === 'dark' ? 'light' : 'dark');
+  }
+
+  setTheme(theme: Theme): void {
     if (!this.isBrowser) return;
-    const next = this.theme() === 'dark' ? 'light' : 'dark';
-    this.setTheme(next);
+    const { classList } = document.documentElement;
+    classList.remove('light', 'dark');
+    classList.add(theme);
+    this.currentTheme.set(theme);
   }
 
-  setTheme(theme: Theme) {
-    if (!this.isBrowser) return;
-    document.documentElement.classList.remove('light', 'dark');
-    document.documentElement.classList.add(theme);
-    this.theme.set(theme);
-  }
-
-  private initThemeDetection() {
-    const getDocumentTheme = (): Theme | null => {
-      if (document.documentElement.classList.contains('dark')) return 'dark';
-      if (document.documentElement.classList.contains('light')) return 'light';
-      return null;
-    };
-
-    const getSystemTheme = (): Theme => {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches
-        ? 'dark'
-        : 'light';
-    };
+  private watchTheme(destroyRef: DestroyRef): void {
+    const root = document.documentElement;
+    const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 
     const updateTheme = () => {
-      const docTheme = getDocumentTheme();
-      this.theme.set(docTheme ? docTheme : getSystemTheme());
+      if (root.classList.contains('dark')) this.currentTheme.set('dark');
+      else if (root.classList.contains('light')) this.currentTheme.set('light');
+      else this.currentTheme.set(systemDark.matches ? 'dark' : 'light');
     };
 
-    updateTheme();
-
-    this.observer = new MutationObserver(() => updateTheme());
-    this.observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
+    const observer = new MutationObserver(updateTheme);
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+    systemDark.addEventListener('change', updateTheme);
+    destroyRef.onDestroy(() => {
+      observer.disconnect();
+      systemDark.removeEventListener('change', updateTheme);
     });
 
-    this.mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    this.mediaQuery.addEventListener('change', updateTheme);
-  }
-
-  ngOnDestroy() {
-    if (this.isBrowser) {
-      this.observer?.disconnect();
-      // Note: In older browsers mediaQuery.removeEventListener might be needed
-    }
+    updateTheme();
   }
 }

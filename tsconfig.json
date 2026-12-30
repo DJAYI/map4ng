@@ -31,6 +31,15 @@
     },
     {
       "path": "./projects/mapng/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/demo/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/e2e/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/e2e/tsconfig.spec.json"
     }
   ]
 }

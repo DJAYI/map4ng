@@ -4,14 +4,6 @@ import { MAP_INSTANCE, MARKER_INSTANCE } from '../../tokens/map.tokens';
 import { signal } from '@angular/core';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
-vi.mock('maplibre-gl', async () => {
-  const { MockPopup } = await import('../../test-utils');
-  return {
-    default: { Popup: MockPopup },
-    Popup: MockPopup,
-  };
-});
-
 describe('MarkerTooltipComponent', () => {
   let component: MarkerTooltipComponent;
   let fixture: ComponentFixture<MarkerTooltipComponent>;
@@ -46,6 +38,7 @@ describe('MarkerTooltipComponent', () => {
   it('should show tooltip on mouseenter', async () => {
     const { mockPopupInstance } = await import('../../test-utils');
     fixture.detectChanges();
+    mockPopupInstance.isOpen.mockReturnValueOnce(false);
     const element = mockMarker.getElement();
     element.dispatchEvent(new MouseEvent('mouseenter'));
     

@@ -1,106 +1,69 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MapClusterLayerComponent } from './map-cluster-layer.component';
-import { MAP_INSTANCE, MAP_LOADED } from '../../tokens/map.tokens';
 import { signal } from '@angular/core';
-import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { mockMapInstance } from '../../test-utils';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeMap } from '../../test-utils';
+import { MAP_INSTANCE, MAP_LOADED } from '../../tokens/map.tokens';
+import { MapClusterLayerComponent } from './map-cluster-layer.component';
 
 describe('MapClusterLayerComponent', () => {
-  let component: MapClusterLayerComponent;
-  let fixture: ComponentFixture<MapClusterLayerComponent>;
+  let map: FakeMap;
+  let fixture: ComponentFixture<MapClusterLayerComponent<unknown>>;
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
+  const layerId = (prefix: string) => [...map.layers.keys()].find((id) => id.startsWith(prefix))!;
+  const source = () => [...map.sources.values()][0];
+  const event = (coordinates: number[], lng = coordinates[0], properties = {}) => ({
+    lngLat: { lng, lat: coordinates[1] },
+    features: [{ properties, geometry: { type: 'Point', coordinates } }],
+  });
+  const clickCluster = () =>
+    map.fire('click', layerId('clusters-'), event([1, 2], 1, { cluster_id: 7, point_count: 5 }));
 
-    await TestBed.configureTestingModule({
-      imports: [MapClusterLayerComponent],
+  beforeEach(() => {
+    map = new FakeMap();
+    TestBed.configureTestingModule({
       providers: [
-        { provide: MAP_INSTANCE, useValue: signal(mockMapInstance) },
-        { provide: MAP_LOADED, useValue: signal(true) }
-      ]
-    }).compileComponents();
-
+        { provide: MAP_INSTANCE, useValue: signal(map) },
+        { provide: MAP_LOADED, useValue: signal(true) },
+      ],
+    });
     fixture = TestBed.createComponent(MapClusterLayerComponent);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('data', { type: 'FeatureCollection', features: [] });
+    fixture.componentRef.setInput('data', '/first.geojson');
+    fixture.detectChanges();
   });
 
-  it('should initialize with clustering enabled', () => {
-    mockMapInstance.getSource.mockReturnValue(null);
-    fixture.detectChanges();
-    expect(mockMapInstance.addSource).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-      cluster: true
-    }));
+  it('expands the cluster on click when nobody listens to onClusterClick', async () => {
+    clickCluster();
+    await vi.waitFor(() => expect(map.easeTo).toHaveBeenCalledWith({ center: [1, 2], zoom: 10 }));
   });
 
-  it('should handle cluster click expansion', async () => {
-    mockMapInstance.getLayer.mockReturnValue({});
-    mockMapInstance.getSource.mockReturnValue(null);
-    fixture.detectChanges();
-    
-    const mockSource = { getClusterExpansionZoom: vi.fn().mockResolvedValue(10) };
-    mockMapInstance.getSource.mockReturnValue(mockSource);
-    mockMapInstance.queryRenderedFeatures.mockReturnValue([{
-      properties: { cluster_id: 1, point_count: 5 },
-      geometry: { type: 'Point', coordinates: [0, 0] }
-    }]);
-
-    const clickCall = mockMapInstance.on.mock.calls.find((call: any) => 
-      call[0] === 'click' && typeof call[1] === 'string' && call[1].startsWith('clusters-')
-    );
-    if (clickCall) {
-      await clickCall[2]({ point: [0, 0] });
-    }
-
-    expect(mockSource.getClusterExpansionZoom).toHaveBeenCalled();
-    expect(mockMapInstance.easeTo).toHaveBeenCalledWith(expect.objectContaining({ zoom: 10 }));
+  it('emits onClusterClick instead of expanding when there are listeners', async () => {
+    const listener = vi.fn();
+    fixture.componentInstance.onClusterClick.subscribe(listener);
+    clickCluster();
+    await Promise.resolve();
+    expect(listener).toHaveBeenCalledWith({ clusterId: 7, coordinates: [1, 2], pointCount: 5 });
+    expect(map.easeTo).not.toHaveBeenCalled();
   });
 
-  it('should emit onPointClick', async () => {
-    mockMapInstance.getLayer.mockReturnValue({});
-    mockMapInstance.getSource.mockReturnValue(null);
-    
-    fixture.detectChanges();
-    await fixture.whenStable();
-    
-    mockMapInstance.getSource.mockReturnValue({ setData: vi.fn() });
-    
-    const emitSpy = vi.spyOn(component.onPointClick, 'emit');
-    (component.onPointClick as any).observed = true;
-
-    const clickCall = mockMapInstance.on.mock.calls.find((call: any) => 
-      call[0] === 'click' && typeof call[1] === 'string' && call[1].includes('unclustered-point-')
-    );
-    
-    if (clickCall) {
-      clickCall[2]({ 
-        features: [{ properties: { id: 1 }, geometry: { type: 'Point', coordinates: [0, 0] } }],
-        lngLat: { lng: 0, lat: 0 }
-      });
-    }
-
-    expect(emitSpy).toHaveBeenCalled();
+  it('emits onPointClick on the copy of the world that was clicked', () => {
+    const listener = vi.fn();
+    fixture.componentInstance.onPointClick.subscribe(listener);
+    map.fire('click', layerId('unclustered-point-'), event([170, 0], -190));
+    expect(listener.mock.calls[0][0].coordinates).toEqual([-190, 0]);
   });
 
-  it('should emit onClusterClick', async () => {
-    mockMapInstance.getLayer.mockReturnValue({});
-    mockMapInstance.getSource.mockReturnValue(null);
+  it('shows the pointer cursor on points only when they are clickable', () => {
+    map.fire('mouseenter', layerId('unclustered-point-'), event([0, 0]));
+    expect(map.getCanvas().style.cursor).toBe('');
+    fixture.componentInstance.onPointClick.subscribe(() => {});
+    map.fire('mouseenter', layerId('unclustered-point-'), event([0, 0]));
+    expect(map.getCanvas().style.cursor).toBe('pointer');
+  });
+
+  it('loads a new data URL, without requesting the first one twice', () => {
+    expect(source().setData).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('data', '/second.geojson');
     fixture.detectChanges();
-    
-    const emitSpy = vi.spyOn(component.onClusterClick, 'emit');
-    (component.onClusterClick as any).observed = true;
-
-    const clickCall = mockMapInstance.on.mock.calls.find((call: any) => 
-      call[0] === 'click' && typeof call[1] === 'string' && call[1].startsWith('clusters-')
-    );
-    
-    if (clickCall) {
-      clickCall[2]({ 
-        point: [0, 0],
-        lngLat: { lng: 0, lat: 0 }
-      });
-    }
-
-    expect(emitSpy).toHaveBeenCalled();
+    expect(source().setData).toHaveBeenCalledExactlyOnceWith('/second.geojson');
   });
 });
